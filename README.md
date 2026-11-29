@@ -22,7 +22,7 @@ Compras parceladas no seu cartão para outras pessoas, contas divididas e cobran
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![Room](https://img.shields.io/badge/Room-SQLite-3DDC84?style=flat-square&logo=sqlite&logoColor=white)
 ![Min SDK](https://img.shields.io/badge/minSdk-24-24A9EE?style=flat-square&logo=android&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-130%20passando-32FFC6?style=flat-square&logo=junit5&logoColor=16181A)
+![Testes](https://img.shields.io/badge/testes-132%20passando-32FFC6?style=flat-square&logo=junit5&logoColor=16181A)
 ![Offline](https://img.shields.io/badge/dados-100%25%20no%20aparelho-B794F6?style=flat-square)
 
 </div>
@@ -75,7 +75,7 @@ Compras parceladas no seu cartão para outras pessoas, contas divididas e cobran
 | 💳 | **Compras no cartão** | Em 3 etapas: quem comprou → valor e parcelas → o que foi. Dá para **dividir entre várias pessoas** (igual ou quanto cada uma paga por mês), e as partes ficam ligadas para editar e excluir juntas. Na aba Cartão, cada pessoa vira um cartão colorido com quanto deve no mês, quanto falta no total, as compras dela e botões para nova compra, receber e cobrar. |
 | 🧮 | **Sua parte da fatura** | No Cartão, a fatura do mês mostra quanto é dos outros e quanto já entrou. Informe o total da fatura uma vez e o app mostra a sua parte. |
 | 🧾 | **Contas divididas** | Valor → com quem (você incluído) → nome. Divisão igual ou personalizada, com aviso de quanto falta para fechar o total. Conta fixa repete por 12 meses. |
-| 🔢 | **Teclado-calculadora** | Vírgula automática como nos apps de banco (1, 2, 3 → R$ 1,23), tecla `00` e contas como `143,00 × 2`. |
+| 🔢 | **Teclado-calculadora** | Vírgula automática como nos apps de banco (1, 2, 3 → R$ 1,23), tecla `00` e contas como `143,00 × 2`. O número que você digita fica grande e a conta inteira, com o total, numa linha embaixo, por mais valores que tenha. |
 | 👉 | **Deslizar para confirmar** | Receber e salvar terminam com um deslize para a direita e uma tela verde que fecha sozinha. |
 | 💵 | **Receber** | Escolha a pessoa, digite quanto ela pagou e o app quita as parcelas mais antigas primeiro (com pagamento parcial se sobrar). |
 | 👥 | **Pessoas e perfil** | Todos numa grade, com o total em aberto de cada um. No perfil: quanto deve, quanto já pagou, mês a mês, as compras e o **extrato** com a data de cada pagamento, que dá para mandar para a pessoa. |

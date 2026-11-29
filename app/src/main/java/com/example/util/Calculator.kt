@@ -90,6 +90,36 @@ object Calculator {
 
     fun display(expr: String): String = displayParts(expr).let { (a, b) -> if (b.isEmpty()) a else "$a $b" }
 
+    /** O número sendo digitado agora, com o operador antes dele (null no primeiro). */
+    data class Term(val op: Char?, val text: String, val isFactor: Boolean, val isEmpty: Boolean)
+
+    fun currentTerm(expr: String): Term {
+        val (op, digits) = tokenize(expr).last()
+        val o = op.takeIf { isOp(it) }
+        val factor = o == TIMES || o == DIVIDE
+        val text = when {
+            factor -> digits.toLongOrNull()?.toString() ?: "0"
+            else -> formatCents(digits.toLongOrNull() ?: 0L)
+        }
+        return Term(o, text, factor, digits.isEmpty())
+    }
+
+    /**
+     * A conta em pedaços, para a linha pequena do visor: "10,00", "+ 10,24", "× 2", "+".
+     * Quem mostra pode cortar os primeiros pedaços quando a linha não couber.
+     */
+    fun historyParts(expr: String): List<String> {
+        if (expr.isEmpty()) return emptyList()
+        return tokenize(expr).mapIndexed { i, (op, digits) ->
+            val n = when {
+                digits.isEmpty() -> ""
+                op == TIMES || op == DIVIDE -> digits.toLong().toString()
+                else -> formatCents(digits.toLong())
+            }
+            if (i == 0) n else "$op $n".trim()
+        }
+    }
+
     /** Lista de (operador antes, dígitos). O primeiro tem operador '\u0000'. */
     private fun tokenize(expr: String): List<Pair<Char, String>> {
         val out = mutableListOf<Pair<Char, String>>()

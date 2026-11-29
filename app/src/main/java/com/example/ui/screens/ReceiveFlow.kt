@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -381,14 +382,12 @@ private fun AmountSheet(
                     }
                 }
             }
-            if (Calculator.hasOperator(expr) && value != null) {
-                Text(
-                    "= ${CurrencyFormatter.format(value)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color(0xFF63666B),
-                    modifier = Modifier.padding(top = 4.dp).testTag("receive_result")
-                )
-            }
+            ExpressionHistory(
+                expr = expr,
+                total = value,
+                color = Color(0xFF63666B),
+                modifier = Modifier.padding(top = 4.dp).testTag("receive_result")
+            )
             Spacer(Modifier.height(10.dp))
             if (tooMuch) {
                 Text(
@@ -479,30 +478,72 @@ internal fun ModeChip(text: String, selected: Boolean, onClick: () -> Unit, modi
     }
 }
 
-/** "R$ 143 × 2": o operador e o número depois dele ficam mais claros. */
+/**
+ * Visor grande: só o número que está sendo digitado ("+ R$ 7,16", "× 2"), para
+ * nunca estourar a tela. A conta inteira fica na linha pequena ([ExpressionHistory]).
+ */
 @Composable
 internal fun ExpressionText(expr: String, color: Color, tag: String = "receive_amount") {
-    val (first, rest) = Calculator.displayParts(expr)
+    val term = Calculator.currentTerm(expr)
     // valores longos encolhem para caber numa linha
     val size = when {
-        first.length + rest.length > 16 -> 36.sp
-        first.length + rest.length > 11 -> 44.sp
+        term.text.length > 12 -> 44.sp
         else -> 54.sp
     }
     val big = MaterialTheme.typography.displaySmall.copy(fontSize = size, lineHeight = size * 1.12f, letterSpacing = (-1.5).sp, fontWeight = FontWeight.Bold)
-    val shown = Calculator.display(expr)
-    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.testTag(tag).semantics { contentDescription = "R$ $shown" }) {
-        Text("R$ ", style = big.copy(fontSize = size * 0.6f), color = if (expr.isEmpty()) Color(0xFFD0D0D3) else color, modifier = Modifier.padding(bottom = 6.dp))
-        com.example.ui.components.glass.NumberPopIn(text = first, style = big, color = if (expr.isEmpty()) Color(0xFFD0D0D3) else color)
-        if (rest.isNotEmpty()) {
+    val placeholder = Color(0xFFD0D0D3)
+    val numberColor = if (term.isEmpty) placeholder else color
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.testTag(tag).semantics { contentDescription = "R$ ${Calculator.display(expr)}" }) {
+        if (term.op != null) {
             Text(
-                " $rest",
-                style = big.copy(fontSize = size * 0.72f),
-                color = Color(0xFFB8BABD),
-                maxLines = 1,
+                "${term.op} ",
+                style = big.copy(fontSize = size * 0.72f, fontWeight = FontWeight.Medium),
+                color = Color(0xFF9A9DA1),
                 modifier = Modifier.padding(bottom = 4.dp)
             )
         }
+        if (!term.isFactor) {
+            Text("R$ ", style = big.copy(fontSize = size * 0.6f), color = numberColor, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        com.example.ui.components.glass.NumberPopIn(text = term.text, style = big, color = numberColor)
+    }
+}
+
+/**
+ * Linha pequena com a conta inteira e o total: "10,00 + 10,24 + 7,16 = R$ 27,40".
+ * Se não couber, os primeiros valores saem e a linha começa com "…".
+ */
+@Composable
+internal fun ExpressionHistory(expr: String, total: Double?, color: Color, modifier: Modifier = Modifier) {
+    if (!expr.any { Calculator.isOp(it) }) return
+    // o sinal recém-apertado já aparece no número grande; aqui ele sairia solto ("8,80 + =")
+    val parts = Calculator.historyParts(expr).let { p -> if (p.size > 1 && p.last().length == 1 && Calculator.isOp(p.last()[0])) p.dropLast(1) else p }
+    val suffix = if (Calculator.hasOperator(expr) && total != null) " = ${CurrencyFormatter.format(total)}" else ""
+    val style = MaterialTheme.typography.titleMedium
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val full = parts.joinToString(" ") + suffix
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = full },
+        contentAlignment = Alignment.Center
+    ) {
+        val maxPx = constraints.maxWidth
+        val text = remember(parts, suffix, maxPx) {
+            var from = 0
+            var s = parts.joinToString(" ") + suffix
+            while (from < parts.size - 1 && measurer.measure(s, style).size.width > maxPx) {
+                from++
+                s = "… " + parts.drop(from).joinToString(" ") + suffix
+            }
+            s
+        }
+        Text(
+            text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

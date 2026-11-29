@@ -1466,14 +1466,12 @@ private fun AmountStep(
             Box(Modifier.shakeOnChange(errorTick).padding(horizontal = 20.dp)) {
                 ExpressionText(expr = expr, color = Ink, tag = "${tagPrefix}amount")
             }
-            if (Calculator.hasOperator(expr)) {
-                Text(
-                    "= ${CurrencyFormatter.format(value)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = InkMuted,
-                    modifier = Modifier.padding(top = 2.dp).testTag("${tagPrefix}result")
-                )
-            }
+            ExpressionHistory(
+                expr = expr,
+                total = value,
+                color = InkMuted,
+                modifier = Modifier.padding(top = 2.dp, start = 24.dp, end = 24.dp).testTag("${tagPrefix}result")
+            )
             Spacer(Modifier.height(14.dp))
             extra(value)
         }
