@@ -600,6 +600,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Conta dividida com várias pessoas (com ou sem você). */
+    fun updateSharedBillParticipants(
+        expenseId: Long,
+        newTitle: String,
+        newTotalAmount: Double,
+        participants: List<BillParticipantShare>,
+        updateAllMonths: Boolean,
+        year: Int,
+        month: Int
+    ) {
+        viewModelScope.launch {
+            repository.updateSharedBillParticipants(expenseId, newTitle, newTotalAmount, participants, updateAllMonths, year, month)
+        }
+    }
+
     fun getExpenseById(expenseId: Long, onResult: (Expense?) -> Unit) {
         viewModelScope.launch {
             val expense = repository.getExpenseById(expenseId)

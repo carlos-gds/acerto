@@ -3,6 +3,8 @@ package com.example
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import com.example.data.model.Expense
@@ -61,31 +63,51 @@ class EditFlowTest {
         assertEquals("5|Feira|150.0|Vó|3|2026|10", saved)
     }
 
-    @Test fun editarConta() {
-        var saved: String? = null
-        val item = InstallmentItem(
-            id = 20, expenseId = 7, personId = 3, personName = "Pai", expenseTitle = "Internet",
-            expenseType = ExpenseType.SHARED_BILL, installmentNumber = 1, totalInstallments = 12,
-            year = 2026, month = 11, amount = 6000
-        )
-        val exp = Expense(
-            id = 7, title = "Internet", totalAmount = 12000, type = ExpenseType.SHARED_BILL, totalInstallments = 12,
-            isRecurring = true, startYear = 2026, startMonth = 11, personId = 3, myShareAmount = 4000, otherShareAmount = 8000
-        )
+    private fun shared(id: Long, personId: Long, name: String, cents: Long, mine: Boolean = false) = InstallmentItem(
+        id = id, expenseId = 7, personId = personId, personName = name, expenseTitle = "Claude",
+        expenseType = ExpenseType.SHARED_BILL, installmentNumber = 1, totalInstallments = 12,
+        year = 2026, month = 11, amount = cents, isMyShare = mine, isPaid = mine
+    )
+
+    private fun abrirConta(parts: List<InstallmentItem>, onSaved: (String) -> Unit) {
         rule.setContent {
             QuemMeDeveTheme(darkTheme = true) {
                 EditSplitFlow(
-                    item = item, people = people, selectedYear = 2026, selectedMonth = 11,
-                    onLoadExpense = { exp }, onAddPerson = {},
-                    onConfirm = { id, title, total, p, mine, other, all -> saved = "$id|$title|$total|${p.name}|$mine|$other|$all" },
+                    item = parts.first { !it.isMyShare }, people = people, monthParts = parts, onAddPerson = {},
+                    onConfirm = { id, title, total, participants, all ->
+                        onSaved("$id|$title|$total|" + participants.joinToString(",") { "${it.personName}=${it.amount}" } + "|$all")
+                    },
                     onClose = {}
                 )
             }
         }
         settle()
+    }
+
+    /** Conta de R$ 118,40 só entre o Pai e a Vó (sem você): aparece e salva certo. */
+    @Test fun editarConta_semVoce_duasPessoas() {
+        var saved: String? = null
+        abrirConta(listOf(shared(20, 3, "Pai", 5920), shared(21, 4, "Vó", 5920))) { saved = it }
+        rule.onNodeWithTag("edit_split_row_3", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("edit_split_row_4", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("edit_split_row_${com.example.data.model.MY_PERSON_ID}", useUnmergedTree = true).assertDoesNotExist()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/edit_conta_sem_voce.png")
         rule.onNodeWithTag("edit_split_all_months").performClick(); settle()
         rule.onNodeWithTag("swipe_to_confirm").performTouchInput { swipeRight(durationMillis = 400) }; settle()
-        // carregou a divisão personalizada (40/80) e salvou só para a fatura aberta
-        assertEquals("7|Internet|120.0|Pai|40.0|80.0|false", saved)
+        assertEquals("7|Claude|118.4|Pai=59.2,Vó=59.2|false", saved)
+    }
+
+    /** Divisão personalizada carregada do mês (40 seu, 80 do Pai) e você entrando numa conta de 3. */
+    @Test fun editarConta_incluirVoceEmTres() {
+        var saved: String? = null
+        abrirConta(listOf(shared(20, 3, "Pai", 8000), shared(22, com.example.data.model.MY_PERSON_ID, "Eu", 4000, mine = true))) { saved = it }
+        // abre "quem divide", põe a Vó e volta para iguais
+        rule.onNodeWithTag("edit_split_who").performClick(); settle()
+        rule.onNodeWithTag("edit_split_person_4").performClick(); settle()
+        rule.onNodeWithTag("edit_split_equal").performClick(); settle()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/edit_conta_quem.png")
+        rule.onNodeWithTag("edit_split_who_next").performClick(); settle()
+        rule.onNodeWithTag("swipe_to_confirm").performTouchInput { swipeRight(durationMillis = 400) }; settle()
+        assertEquals("7|Claude|120.0|Eu=40.0,Pai=40.0,Vó=40.0|true", saved)
     }
 }

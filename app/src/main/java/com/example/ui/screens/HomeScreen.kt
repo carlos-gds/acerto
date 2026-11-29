@@ -986,21 +986,19 @@ fun HomeScreen(
                     EditSplitFlow(
                         item = editing,
                         people = allPeople,
-                        selectedYear = editing.year,
-                        selectedMonth = editing.month,
-                        onLoadExpense = { id -> viewModel.getExpense(id) },
+                        monthParts = remember(allInstallments, editing.expenseId, editing.year, editing.month) {
+                            allInstallments.filter { it.expenseId == editing.expenseId && it.year == editing.year && it.month == editing.month }
+                        },
                         onAddPerson = { showManagePeopleDialog = true },
-                        onConfirm = { expenseId, newTitle, newTotalAmount, newPerson, newMyShare, newOtherShare, updateAllMonths ->
-                            viewModel.updateSharedBill(
+                        onConfirm = { expenseId, newTitle, newTotalAmount, participants, updateAllMonths ->
+                            viewModel.updateSharedBillParticipants(
                                 expenseId = expenseId,
                                 newTitle = newTitle,
                                 newTotalAmount = newTotalAmount,
-                                newPerson = newPerson,
-                                newMyShareAmount = newMyShare,
-                                newOtherShareAmount = newOtherShare,
+                                participants = participants,
                                 updateAllMonths = updateAllMonths,
-                                specificYear = editing.year,
-                                specificMonth = editing.month
+                                year = editing.year,
+                                month = editing.month
                             )
                         },
                         onClose = { itemToEdit = null }

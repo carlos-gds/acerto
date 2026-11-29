@@ -462,6 +462,92 @@ class FinanceRepository(
         installmentDao.insertInstallments(newItems)
     }
 
+    /**
+     * Edita uma conta dividida com qualquer número de participantes (com ou sem você).
+     * Os pagamentos ficam: se o valor de alguém não muda, as parcelas dele ficam como
+     * estão; se muda, o que já foi pago continua pago (até o novo valor) e só o resto
+     * fica em aberto. Quem sai da conta tem as parcelas do(s) mês(es) editado(s) apagadas.
+     */
+    suspend fun updateSharedBillParticipants(
+        expenseId: Long,
+        newTitle: String,
+        newTotalAmount: Double,
+        participants: List<BillParticipantShare>,
+        updateAllMonths: Boolean,
+        year: Int,
+        month: Int
+    ): Unit = tx {
+        val existing = expenseDao.getExpenseById(expenseId) ?: return@tx
+        val title = newTitle.trim()
+        val parts = participants.filter { it.amount > 0.0 }
+        fun keyOf(isMine: Boolean, personId: Long) = if (isMine) MY_PERSON_ID else personId
+
+        expenseDao.updateExpense(
+            if (updateAllMonths) existing.copy(
+                title = title,
+                totalAmount = Money.fromReal(newTotalAmount),
+                personId = parts.firstOrNull { !it.isMyShare }?.personId ?: MY_PERSON_ID,
+                myShareAmount = Money.fromReal(parts.filter { it.isMyShare }.sumOf { it.amount }),
+                otherShareAmount = Money.fromReal(parts.filter { !it.isMyShare }.sumOf { it.amount })
+            ) else existing.copy(title = title)
+        )
+
+        val toUpdate = mutableListOf<InstallmentItem>()
+        val toInsert = mutableListOf<InstallmentItem>()
+        val toDelete = mutableListOf<Long>()
+        val all = installmentDao.getInstallmentListByExpenseId(expenseId)
+        for ((_, monthItems) in all.groupBy { it.year * 12 + it.month }) {
+            val sample = monthItems.first()
+            val inScope = updateAllMonths || (sample.year == year && sample.month == month)
+            if (!inScope) {
+                // fora do mês editado só o nome muda
+                monthItems.filter { it.expenseTitle != title }.forEach { toUpdate += it.copy(expenseTitle = title) }
+                continue
+            }
+            val byPerson = monthItems.groupBy { keyOf(it.isMyShare, it.personId) }
+            val keep = parts.map { keyOf(it.isMyShare, it.personId) }.toSet()
+            byPerson.filterKeys { it !in keep }.values.flatten().forEach { toDelete += it.id }
+
+            for (p in parts) {
+                val key = keyOf(p.isMyShare, p.personId)
+                val cents = Money.fromReal(p.amount)
+                val current = byPerson[key].orEmpty()
+                if (current.isNotEmpty() && current.sumOf { it.amount } == cents) {
+                    current.forEach { toUpdate += it.copy(expenseTitle = title, personName = p.personName) }
+                    continue
+                }
+                current.forEach { toDelete += it.id }
+                val paid = current.filter { it.isPaid }
+                val paidSum = paid.sumOf { it.amount }
+                val paidAt = paid.mapNotNull { it.paidAt }.maxOrNull()
+                fun part(amount: Long, isPaid: Boolean, at: Long?) = InstallmentItem(
+                    expenseId = expenseId,
+                    personId = key,
+                    personName = p.personName,
+                    expenseTitle = title,
+                    expenseType = ExpenseType.SHARED_BILL,
+                    installmentNumber = sample.installmentNumber,
+                    totalInstallments = sample.totalInstallments,
+                    year = sample.year,
+                    month = sample.month,
+                    amount = amount,
+                    isPaid = isPaid,
+                    paidAt = at,
+                    isMyShare = p.isMyShare
+                )
+                when {
+                    p.isMyShare -> toInsert += part(cents, true, paidAt) // a sua parte é sua: já conta como resolvida
+                    paidSum > 0 && paidSum >= cents -> toInsert += part(cents, true, paidAt)
+                    paidSum > 0 -> { toInsert += part(paidSum, true, paidAt); toInsert += part(cents - paidSum, false, null) }
+                    else -> toInsert += part(cents, false, null)
+                }
+            }
+        }
+        toDelete.forEach { installmentDao.deleteById(it) }
+        if (toUpdate.isNotEmpty()) installmentDao.updateInstallments(toUpdate)
+        if (toInsert.isNotEmpty()) installmentDao.insertInstallments(toInsert)
+    }
+
     suspend fun updateSharedBill(
         expenseId: Long,
         newTitle: String,

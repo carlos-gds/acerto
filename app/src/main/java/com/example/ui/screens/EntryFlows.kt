@@ -727,7 +727,9 @@ private fun SplitPanel(
     customSum: Long,
     totalCents: Long,
     canContinue: Boolean,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    tagPrefix: String = "split_",
+    nextLabel: String = "Continuar"
 ) {
     CompositionLocalProvider(LocalLiquidGlassColors provides LiquidLightTokens) {
         Column(
@@ -740,12 +742,12 @@ private fun SplitPanel(
                 .heightIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .testTag("split_panel"),
+                .testTag("${tagPrefix}panel"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                ModeChip("Igual", selected = equal, onClick = { onEqual(true) }, modifier = Modifier.testTag("split_equal"))
-                ModeChip("Personalizado", selected = !equal, onClick = { onEqual(false) }, modifier = Modifier.testTag("split_custom"))
+                ModeChip("Igual", selected = equal, onClick = { onEqual(true) }, modifier = Modifier.testTag("${tagPrefix}equal"))
+                ModeChip("Personalizado", selected = !equal, onClick = { onEqual(false) }, modifier = Modifier.testTag("${tagPrefix}custom"))
             }
             val rows = (if (includeMe) listOf<Person?>(null) else emptyList()) + people
             if (count < 2) {
@@ -776,7 +778,7 @@ private fun SplitPanel(
                         CentsField(
                             cents = custom[id] ?: 0L,
                             onCents = { onCustom(id, it) },
-                            modifier = Modifier.width(132.dp).testTag("split_share_$id")
+                            modifier = Modifier.width(132.dp).testTag("${tagPrefix}share_$id")
                         )
                     }
                 }
@@ -791,10 +793,10 @@ private fun SplitPanel(
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = if (abs(diff) <= 10) Color(0xFF15803D) else Color(0xFFB45309),
-                    modifier = Modifier.align(Alignment.End).testTag("split_diff")
+                    modifier = Modifier.align(Alignment.End).testTag("${tagPrefix}diff")
                 )
             }
-            PrimaryPill(text = "Continuar", enabled = canContinue, onClick = onNext, tag = "split_who_next")
+            PrimaryPill(text = nextLabel, enabled = canContinue, onClick = onNext, tag = "${tagPrefix}who_next")
         }
     }
 }
@@ -1081,63 +1083,75 @@ fun EditPurchaseFlow(
     )
 }
 
+/** Divide [totalCents] igualmente entre [ids]; os centavos que sobram vão para os primeiros. */
+internal fun equalSplitCents(ids: List<Long>, totalCents: Long): Map<Long, Long> {
+    if (ids.isEmpty()) return emptyMap()
+    val base = totalCents / ids.size
+    val rest = (totalCents - base * ids.size).toInt()
+    return ids.mapIndexed { i, id -> id to (base + if (i < rest) 1L else 0L) }.toMap()
+}
+
 /**
- * Editar conta dividida (você e mais uma pessoa), no estilo do Dividir conta:
- * resumo com o valor, nome, com quem, divisão Igual/Personalizado e se a
- * mudança vale para todos os meses ou só para a fatura aberta.
+ * Editar conta dividida, no mesmo formato do Dividir conta: várias pessoas, com
+ * ou sem você, divisão Igual ou Personalizado, e se a mudança vale para todos os
+ * meses ou só para a fatura do item aberto. Começa com as partes desse mês.
  */
 @Composable
 fun EditSplitFlow(
     item: InstallmentItem,
     people: List<Person>,
-    selectedYear: Int,
-    selectedMonth: Int,
-    onLoadExpense: suspend (Long) -> Expense?,
+    /** Partes desta conta no mês do item (a sua e a de cada pessoa). */
+    monthParts: List<InstallmentItem>,
     onAddPerson: () -> Unit,
     onConfirm: (
         expenseId: Long,
         newTitle: String,
         newTotalAmount: Double,
-        newPerson: Person,
-        newMyShare: Double,
-        newOtherShare: Double,
+        participants: List<BillParticipantShare>,
         updateAllMonths: Boolean
     ) -> Unit,
     onClose: () -> Unit
 ) {
-    var step by rememberSaveable { mutableStateOf(EditStep.DETAILS) }
-    var loaded by rememberSaveable { mutableStateOf(false) }
-    var title by rememberSaveable { mutableStateOf(item.expenseTitle) }
-    var expr by rememberSaveable { mutableStateOf(Calculator.fromAmount(Money.toReal(item.amount) * 2.0)) }
-    var personId by rememberSaveable { mutableStateOf<Long?>(people.firstOrNull { it.id == item.personId }?.id ?: people.firstOrNull()?.id) }
-    var equal by rememberSaveable { mutableStateOf(true) }
-    var myCents by rememberSaveable { mutableStateOf(item.amount) }
-    var otherCents by rememberSaveable { mutableStateOf(item.amount) }
-    var updateAll by rememberSaveable { mutableStateOf(true) }
-
-    LaunchedEffect(item.expenseId) {
-        if (loaded) return@LaunchedEffect
-        val exp = onLoadExpense(item.expenseId)
-        if (exp != null) {
-            title = exp.title
-            val total = Money.toReal(exp.totalAmount)
-            expr = Calculator.fromAmount(total)
-            people.firstOrNull { it.id == exp.personId }?.let { personId = it.id }
-            val mine = if (exp.myShareAmount > 0) Money.toReal(exp.myShareAmount) else total / 2.0
-            val other = if (exp.otherShareAmount > 0) Money.toReal(exp.otherShareAmount) else total - mine
-            equal = abs(mine - other) < 0.05
-            myCents = Math.round(mine * 100)
-            otherCents = Math.round(other * 100)
-        }
-        loaded = true
+    // como a conta está hoje neste mês: quanto é seu e quanto é de cada pessoa
+    val initial = remember(item.id) {
+        val parts = monthParts.ifEmpty { listOf(item) }
+        val mine = parts.filter { it.isMyShare }.sumOf { it.amount }
+        val others = LinkedHashMap<Long, Long>()
+        parts.filter { !it.isMyShare }.forEach { others[it.personId] = (others[it.personId] ?: 0L) + it.amount }
+        Triple(mine, others, parts.sumOf { it.amount })
     }
+    var step by rememberSaveable { mutableStateOf(EditStep.DETAILS) }
+    var title by rememberSaveable { mutableStateOf(item.expenseTitle) }
+    var expr by rememberSaveable { mutableStateOf(initial.third.takeIf { it > 0 }?.toString().orEmpty()) }
+    var includeMe by rememberSaveable { mutableStateOf(initial.first > 0) }
+    val selected = remember { mutableStateMapOf<Long, Boolean>().apply { initial.second.keys.forEach { put(it, true) } } }
+    val custom = remember {
+        mutableStateMapOf<Long, Long>().apply {
+            if (initial.first > 0) put(MY_PERSON_ID, initial.first)
+            initial.second.forEach { (id, c) -> put(id, c) }
+        }
+    }
+    var equal by rememberSaveable {
+        val all = custom.values
+        mutableStateOf(all.isEmpty() || (all.max() - all.min()) <= 1L)
+    }
+    var updateAll by rememberSaveable { mutableStateOf(true) }
 
     val total = Calculator.evaluate(expr) ?: 0.0
     val totalCents = Math.round(total * 100)
-    val person = people.firstOrNull { it.id == personId }
-    val myShare = if (equal) total / 2.0 else myCents / 100.0
-    val otherShare = if (equal) total / 2.0 else otherCents / 100.0
-    val valid = title.isNotBlank() && total > 0.0 && person != null && myShare >= 0.0 && otherShare >= 0.0 && (myShare > 0.0 || otherShare > 0.0)
+    val active = people.filter { selected[it.id] == true }
+    val participantIds = (if (includeMe) listOf(MY_PERSON_ID) else emptyList()) + active.map { it.id }
+    val count = participantIds.size
+    val customSum = participantIds.sumOf { custom[it] ?: 0L }
+    val shares: Map<Long, Long> = if (equal) equalSplitCents(participantIds, totalCents) else participantIds.associateWith { custom[it] ?: 0L }
+    val sharesOk = equal || (participantIds.all { (custom[it] ?: 0L) > 0L } && abs(customSum - totalCents) <= 10)
+    val valid = title.isNotBlank() && totalCents > 0 && count >= 2 && sharesOk
+    val names = (if (includeMe) listOf("você") else emptyList()) + active.map { it.name }
+
+    fun prefillCustom() {
+        if (count == 0 || totalCents <= 0) return
+        equalSplitCents(participantIds, totalCents).forEach { (id, c) -> custom[id] = c }
+    }
 
     BackHandler {
         when (step) {
@@ -1154,14 +1168,33 @@ fun EditSplitFlow(
                 title = "Com quem dividir?",
                 subtitle = if (total > 0) "Conta de ${CurrencyFormatter.format(total)}" else null,
                 people = people,
-                isSelected = { it == personId },
-                multi = false,
-                onTap = { id -> personId = id; step = EditStep.DETAILS },
+                isSelected = { selected[it] == true },
+                multi = true,
+                onTap = { id -> selected[id] = selected[id] != true },
                 onAddPerson = onAddPerson,
+                me = MeTile(selected = includeMe, onToggle = { includeMe = !includeMe }),
                 leading = {
                     NoirRoundButton(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", onClick = { step = EditStep.DETAILS })
                 },
-                tagPrefix = "edit_split_person_"
+                tagPrefix = "edit_split_person_",
+                bottom = {
+                    SplitPanel(
+                        people = active,
+                        includeMe = includeMe,
+                        total = total,
+                        equal = equal,
+                        onEqual = { e -> equal = e; if (!e) prefillCustom() },
+                        custom = custom,
+                        onCustom = { id, cents -> custom[id] = cents },
+                        count = count,
+                        customSum = customSum,
+                        totalCents = totalCents,
+                        canContinue = count >= 2 && sharesOk,
+                        onNext = { step = EditStep.DETAILS },
+                        tagPrefix = "edit_split_",
+                        nextLabel = "Pronto"
+                    )
+                }
             )
         },
         sheetStep = step,
@@ -1169,14 +1202,14 @@ fun EditSplitFlow(
             when (s) {
                 EditStep.AMOUNT -> AmountStep(
                     heading = "Valor da conta",
-                    person = person,
+                    person = null,
                     expr = expr,
                     onExpr = { expr = it },
                     onBack = { step = EditStep.DETAILS },
                     tagPrefix = "edit_split_",
                     extra = { value ->
                         Text(
-                            if (value > 0 && equal) "${CurrencyFormatter.format(value / 2)} para cada um" else "Valor total da conta",
+                            if (value > 0 && equal && count >= 2) "${CurrencyFormatter.format(value / count)} para cada um, entre $count" else "Valor total da conta",
                             style = MaterialTheme.typography.titleMedium,
                             color = InkMuted
                         )
@@ -1187,8 +1220,8 @@ fun EditSplitFlow(
                     SummaryCard(
                         person = null,
                         title = CurrencyFormatter.format(total),
-                        line = "Entre você e ${person?.name ?: "—"}" +
-                            if (equal) " · ${CurrencyFormatter.format(total / 2)} cada" else " · valores personalizados",
+                        line = "Entre " + names.joinToString(", ").replaceLastComma() +
+                            if (equal && count > 0) " · ${CurrencyFormatter.format(total / count)} cada" else " · valores personalizados",
                         onClick = { step = EditStep.AMOUNT }
                     )
                     BigTextField(
@@ -1198,39 +1231,65 @@ fun EditSplitFlow(
                         tag = "edit_split_title",
                         autoFocus = false
                     )
-                    PersonRow(label = "Dividir com", person = person, onClick = { step = EditStep.WHO })
+                    // Quem divide e quanto cada um paga; tocar abre a escolha de pessoas
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, Line, RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Trocar quem divide") { step = EditStep.WHO }
+                            .padding(12.dp)
+                            .testTag("edit_split_who")
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            ModeChip("Igual", selected = equal, onClick = { equal = true }, modifier = Modifier.testTag("edit_split_equal"))
-                            ModeChip(
-                                "Personalizado",
-                                selected = !equal,
-                                onClick = {
-                                    if (equal && myCents + otherCents <= 0L && totalCents > 0) {
-                                        myCents = totalCents / 2
-                                        otherCents = totalCents - myCents
-                                    }
-                                    equal = false
-                                },
-                                modifier = Modifier.testTag("edit_split_custom")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Dividida entre $count", style = MaterialTheme.typography.titleSmall, color = Ink)
+                                Text(
+                                    if (equal) "Partes iguais" else "Valores personalizados",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = InkMuted
+                                )
+                            }
+                            Text(
+                                "Trocar",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Ink,
+                                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Soft).padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
-                        ShareLine(name = "Você", person = null, equal = equal, equalShare = total / 2, cents = myCents, onCents = { myCents = it }, tag = "edit_split_mine")
-                        ShareLine(name = person?.name ?: "Outra pessoa", person = person, equal = equal, equalShare = total / 2, cents = otherCents, onCents = { otherCents = it }, tag = "edit_split_other")
-                        if (!equal) {
-                            val diff = totalCents - (myCents + otherCents)
+                        val rows = (if (includeMe) listOf<Person?>(null) else emptyList()) + active
+                        rows.forEach { p ->
+                            val id = p?.id ?: MY_PERSON_ID
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("edit_split_row_$id")) {
+                                if (p != null) PersonAvatarBadge(name = p.name, colorHex = p.colorHex, avatar = p.avatar, size = 32.dp)
+                                else Box(Modifier.size(32.dp).clip(CircleShape).background(Soft), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                                }
+                                Text(
+                                    p?.name ?: "Você",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(start = 12.dp)
+                                )
+                                Text(
+                                    "R$ " + Calculator.formatCents(shares[id] ?: 0L),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = InkMuted
+                                )
+                            }
+                        }
+                        if (count < 2) {
+                            Text("Escolha pelo menos 2 participantes (você conta).", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                        } else if (!equal && !sharesOk) {
+                            val diff = totalCents - customSum
                             Text(
-                                when {
-                                    abs(diff) <= 10 -> "Bate com o total ✓"
-                                    diff > 0 -> "Faltam R$ ${Calculator.formatCents(diff)} para o total"
-                                    else -> "Passou R$ ${Calculator.formatCents(-diff)} do total"
-                                },
+                                if (diff > 0) "Faltam R$ ${Calculator.formatCents(diff)} para o total" else "Passou R$ ${Calculator.formatCents(-diff)} do total",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (abs(diff) <= 10) Color(0xFF15803D) else Color(0xFFB45309),
-                                modifier = Modifier.align(Alignment.End)
+                                color = Color(0xFFB45309),
+                                modifier = Modifier.align(Alignment.End).testTag("edit_split_diff_summary")
                             )
                         }
                     }
@@ -1247,7 +1306,7 @@ fun EditSplitFlow(
                             Text("Mudar em todos os meses", style = MaterialTheme.typography.titleSmall, color = Ink)
                             Text(
                                 if (updateAll) "Todas as faturas desta conta"
-                                else "Só na fatura de ${CurrencyFormatter.getMonthShortName(selectedMonth).lowercase()}/$selectedYear",
+                                else "Só na fatura de ${CurrencyFormatter.getMonthShortName(item.month).lowercase()}/${item.year}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = InkMuted
                             )
@@ -1263,15 +1322,17 @@ fun EditSplitFlow(
                         )
                     }
                     SaveSwipe(enabled = valid) {
-                        val p = person ?: return@SaveSwipe
-                        onConfirm(item.expenseId, title.trim(), total, p, myShare, otherShare, updateAll)
+                        val parts = mutableListOf<BillParticipantShare>()
+                        if (includeMe) parts += BillParticipantShare(MY_PERSON_ID, "Eu", (shares[MY_PERSON_ID] ?: 0L) / 100.0, isMyShare = true)
+                        active.forEach { p -> parts += BillParticipantShare(p.id, p.name, (shares[p.id] ?: 0L) / 100.0, isMyShare = false) }
+                        onConfirm(item.expenseId, title.trim(), total, parts, updateAll)
                         step = EditStep.DONE
                     }
                 }
             }
         },
         success = {
-            SuccessScreen(amount = total, name = person?.name.orEmpty(), onClose = onClose, subtitle = "Conta atualizada")
+            SuccessScreen(amount = total, name = "", onClose = onClose, subtitle = "Conta atualizada")
         }
     )
 }
