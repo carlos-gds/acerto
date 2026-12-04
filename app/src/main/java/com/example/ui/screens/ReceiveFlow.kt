@@ -43,7 +43,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Close
@@ -412,7 +411,7 @@ private fun AmountSheet(
             }
             AnimatedVisibility(visible = valid, enter = fadeIn(tween(AcertoMotion.FAST)), exit = fadeOut(tween(AcertoMotion.QUICK))) {
                 SwipeToConfirm(
-                    label = "Deslize para a direita para confirmar",
+                    label = "Deslize para confirmar",
                     onConfirmed = {
                         confirmed = true
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -655,9 +654,10 @@ internal fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, tagP
 }
 
 /**
- * "Deslize para a direita para confirmar", como na referência: só o texto e
- * uma mãozinha que balança. Arrastar para a direita sobre essa área (ou
- * tocar, para acessibilidade) confirma; o texto acompanha o dedo.
+ * Trilho de confirmar: pílula escura com uma alça branca à esquerda. Arrastar a
+ * alça até o fim confirma; tocar no trilho também confirma (acessibilidade e quem
+ * não percebe o gesto). Mesmo formato do botão "Continuar", para ninguém achar
+ * que está desabilitado.
  */
 @Composable
 fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = Modifier) {
@@ -666,39 +666,47 @@ fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = 
     val x = remember { Animatable(0f) }
     var done by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    // mãozinha balançando para a direita
+    val ink = Color(0xFF16181A)
+    // a alça dá um empurrãozinho para a direita de vez em quando, mostrando o gesto
     val nudge = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (!reduced) while (true) {
-            nudge.animateTo(1f, tween(520, easing = AcertoMotion.SmoothOut))
-            nudge.animateTo(0f, tween(420))
-            delay(700)
+            delay(1400)
+            if (x.value > 0f || done) continue
+            nudge.animateTo(1f, tween(360, easing = AcertoMotion.SmoothOut))
+            nudge.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 380f))
         }
     }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(96.dp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(ink)
             .testTag("swipe_to_confirm")
     ) {
-        val limit = with(density) { maxWidth.toPx() } * 0.32f
+        val pad = 6.dp
+        val thumb = 52.dp
+        val limit = with(density) { (maxWidth - thumb - pad * 2).toPx() }.coerceAtLeast(1f)
         val progress = (x.value / limit).coerceIn(0f, 1f)
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
+        fun confirm() {
+            if (done) return
+            done = true
+            scope.launch {
+                if (!reduced) x.animateTo(limit, tween(AcertoMotion.FAST, easing = AcertoMotion.SmoothOut)) else x.snapTo(limit)
+                onConfirmed()
+            }
+        }
+        Box(
+            Modifier
                 .fillMaxSize()
                 .draggable(
-                    state = rememberDraggableState { delta -> if (!done) scope.launch { x.snapTo((x.value + delta).coerceAtLeast(0f)) } },
+                    state = rememberDraggableState { delta -> if (!done) scope.launch { x.snapTo((x.value + delta).coerceIn(0f, limit)) } },
                     orientation = Orientation.Horizontal,
                     onDragStopped = {
                         if (done) return@draggable
-                        if (x.value >= limit) {
-                            done = true
-                            onConfirmed()
-                        } else {
-                            x.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f))
-                        }
+                        if (x.value >= limit * 0.8f) confirm()
+                        else x.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f))
                     }
                 )
                 .semantics { contentDescription = label }
@@ -707,29 +715,28 @@ fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = 
                     indication = null,
                     role = Role.Button,
                     onClickLabel = label
-                ) {
-                    if (!done) scope.launch {
-                        if (!reduced) x.animateTo(limit, tween(AcertoMotion.FAST, easing = AcertoMotion.SmoothOut))
-                        done = true
-                        onConfirmed()
-                    }
-                }
-                .graphicsLayer { translationX = x.value * 0.6f; alpha = 1f - progress * 0.55f }
+                ) { confirm() }
         ) {
-            Icon(
-                Icons.Default.TouchApp,
-                contentDescription = null,
-                tint = Color(0xFFB0B2B6),
-                modifier = Modifier
-                    .size(26.dp)
-                    .graphicsLayer { translationX = nudge.value * 14f * density.density; rotationZ = nudge.value * 8f }
-            )
-            Spacer(Modifier.height(6.dp))
             Text(
-                if (done) "Confirmado" else label,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFF9A9DA1)
+                if (done) "Pronto" else label,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White.copy(alpha = 1f - progress * 0.7f),
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(start = thumb + pad, end = 16.dp)
             )
+            Box(
+                Modifier
+                    .padding(pad)
+                    .offset { IntOffset((x.value + nudge.value * 10f * density.density).roundToInt(), 0) }
+                    .size(thumb)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+            }
         }
     }
 }

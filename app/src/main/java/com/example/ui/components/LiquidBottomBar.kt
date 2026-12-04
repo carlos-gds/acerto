@@ -94,8 +94,8 @@ fun LiquidBottomBar(
     BoxWithConstraints(
         // compacta e centralizada, como na referência
         modifier = modifier
-            .width(72.dp * tabs.size + 12.dp)
-            .height(60.dp)
+            .width(84.dp * tabs.size + 12.dp)
+            .height(64.dp)
             .clip(LiquidShapes.pill)
             .background(containerColor)
             .padding(6.dp)
@@ -169,18 +169,30 @@ private fun RowScope.BottomBarItem(
             .testTag(tab.testTag),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = iconColor,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer {
-                    val sc = 1f + 0.08f * progress.value
-                    scaleX = sc
-                    scaleY = sc
-                }
-        )
+        // ícone com o nome embaixo: o ícone de cartão sozinho não diz que ali ficam as pessoas por cartão
+        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer {
+                        val sc = 1f + 0.06f * progress.value
+                        scaleX = sc
+                        scaleY = sc
+                    }
+            )
+            androidx.compose.material3.Text(
+                tab.label,
+                style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium
+                ),
+                color = iconColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 

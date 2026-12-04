@@ -1677,7 +1677,7 @@ private fun StepArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     ) { Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp)) }
 }
 
-/** "Deslize para a direita para salvar": aparece assim que o nome é digitado. */
+/** Trilho "Deslize para salvar": aparece assim que o nome é digitado. */
 @Composable
 private fun SaveSwipe(enabled: Boolean, onSave: () -> Unit) {
     val haptics = LocalHapticFeedback.current
@@ -1689,7 +1689,7 @@ private fun SaveSwipe(enabled: Boolean, onSave: () -> Unit) {
         exit = androidx.compose.animation.shrinkVertically(tween(AcertoMotion.FAST)) + fadeOut(tween(AcertoMotion.QUICK))
     ) {
         SwipeToConfirm(
-            label = "Deslize para a direita para salvar",
+            label = "Deslize para salvar",
             onConfirmed = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onSave()

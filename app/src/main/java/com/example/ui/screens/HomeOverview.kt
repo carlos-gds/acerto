@@ -534,16 +534,19 @@ private fun NoirPersonRow(group: PersonMonthlyGroup, isPrivacyMode: Boolean, onC
     ) {
         Box {
             PersonAvatarBadge(name = group.personName, colorHex = group.colorHex, avatar = group.avatar, size = 46.dp)
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(liquid.sheetSurface)
-                    .padding(2.5.dp)
-                    .clip(CircleShape)
-                    .background(if (paid) AcertoPalette.Mint else AcertoPalette.Yellow)
-            )
+            // a lista já é de quem deve: a bolinha só aparece para quem quitou o mês
+            if (paid) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(liquid.sheetSurface)
+                        .padding(2.5.dp)
+                        .clip(CircleShape)
+                        .background(AcertoPalette.Mint)
+                )
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -557,9 +560,21 @@ private fun NoirPersonRow(group: PersonMonthlyGroup, isPrivacyMode: Boolean, onC
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (paid) liquid.accentPaid else liquid.textPrimary
             )
-            Text(if (paid) "Pago" else "Pendente", style = MaterialTheme.typography.labelMedium, color = if (paid) liquid.accentPaid else liquid.textSecondary)
+            rowStatusText(paid, group.totalAmount, group.pendingAmount, isPrivacyMode)?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = liquid.accentPaid)
+            }
         }
     }
+}
+
+/**
+ * Linha embaixo do valor em "Quem te deve". A lista já é de quem deve, então
+ * "Pendente" não diz nada: só aparece algo quando pagou o mês ou parte dele.
+ */
+private fun rowStatusText(paid: Boolean, total: Double, pending: Double, isPrivacyMode: Boolean): String? = when {
+    paid -> "Pago"
+    total - pending > 0.009 -> "pagou ${CurrencyFormatter.format(total - pending, isPrivacyMode)}"
+    else -> null
 }
 
 @Composable
@@ -972,11 +987,7 @@ private fun PersonRow(
     } else {
         "${group.items.size} itens neste mês"
     }
-    val statusColor by animateColorAsState(
-        if (paid) liquid.accentPaid else liquid.accentPending,
-        animationSpec = tween(AcertoMotion.FAST),
-        label = "row_status"
-    )
+    val statusColor = liquid.accentPaid
     Column {
         if (showDivider) {
             Box(
@@ -998,7 +1009,7 @@ private fun PersonRow(
         ) {
             val large = isLargeFont()
             val amountText = CurrencyFormatter.format(if (paid) group.totalAmount else group.pendingAmount, isPrivacyMode)
-            val statusText = if (paid) "Pago" else "Pendente"
+            val statusText = rowStatusText(paid, group.totalAmount, group.pendingAmount, isPrivacyMode)
             PersonAvatarBadge(name = group.personName, colorHex = group.colorHex, avatar = group.avatar, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -1012,14 +1023,14 @@ private fun PersonRow(
                 )
                 if (large) {
                     Text(amountText, style = MaterialTheme.typography.titleMedium, color = liquid.textPrimary)
-                    Text(statusText, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = statusColor)
+                    statusText?.let { Text(it, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = statusColor) }
                 }
             }
             if (!large) {
                 Spacer(Modifier.width(10.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(amountText, style = MaterialTheme.typography.titleMedium, color = liquid.textPrimary)
-                    Text(statusText, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = statusColor)
+                    statusText?.let { Text(it, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = statusColor) }
                 }
             }
             Spacer(Modifier.width(6.dp))

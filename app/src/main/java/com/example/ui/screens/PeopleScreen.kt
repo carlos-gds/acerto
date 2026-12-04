@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -89,6 +90,7 @@ import com.example.ui.theme.LocalLiquidGlassColors
 import com.example.ui.viewmodel.MonthlyHistorySummary
 import com.example.util.CurrencyFormatter
 import com.example.util.Money
+import com.example.util.MonthOrder
 
 /*
  * Aba Pessoas no estilo "Recipients" da referência: a visão de longo prazo
@@ -302,17 +304,46 @@ private fun PeopleGrid(
                 )
             }
         }
-        items(history, key = { "h_${it.year}_${it.month}" }) { h ->
-            MonthLine(
-                label = "${CurrencyFormatter.getMonthName(h.month)} ${h.year}",
-                detail = if (h.installmentCount == 1) "1 parcela" else "${h.installmentCount} parcelas",
-                total = h.totalAmount,
-                pending = h.pendingAmount,
-                isPrivacyMode = isPrivacyMode,
-                onClick = null
-            )
+        val now = MonthOrder.current()
+        val arranged = MonthOrder.arrange(history, now, { MonthOrder.index(it.year, it.month) }, { it.pendingAmount <= 0.001 })
+        fun LazyListScope.historyLines(list: List<MonthlyHistorySummary>) =
+            items(list, key = { "h_${it.year}_${it.month}" }) { h ->
+                MonthLine(
+                    label = "${CurrencyFormatter.getMonthName(h.month)} ${h.year}",
+                    detail = if (h.installmentCount == 1) "1 parcela" else "${h.installmentCount} parcelas",
+                    total = h.totalAmount,
+                    pending = h.pendingAmount,
+                    isPrivacyMode = isPrivacyMode,
+                    tag = monthTag(MonthOrder.index(h.year, h.month), now, h.pendingAmount),
+                    onClick = null
+                )
+            }
+        historyLines(arranged.open)
+        if (arranged.settled.isNotEmpty()) {
+            item(key = "history_past") { PastMonthsHeader() }
+            historyLines(arranged.settled)
         }
     }
+}
+
+/** Selo ao lado do nome do mês: este mês ou atrasado. */
+private enum class MonthTag(val text: String) { CURRENT("Este mês"), LATE("Atrasado") }
+
+private fun monthTag(index: Int, now: Int, pending: Double): MonthTag? = when {
+    index == now -> MonthTag.CURRENT
+    index < now && pending > 0.001 -> MonthTag.LATE
+    else -> null
+}
+
+@Composable
+private fun PastMonthsHeader() {
+    val liquid = LocalLiquidGlassColors.current
+    Text(
+        "Meses anteriores",
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = liquid.textSecondary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 2.dp).testTag("months_past_header")
+    )
 }
 
 @Composable
@@ -370,6 +401,7 @@ private fun MonthLine(
     total: Double,
     pending: Double,
     isPrivacyMode: Boolean,
+    tag: MonthTag? = null,
     onClick: (() -> Unit)?
 ) {
     val liquid = LocalLiquidGlassColors.current
@@ -383,7 +415,23 @@ private fun MonthLine(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge, color = liquid.textPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = MaterialTheme.typography.bodyLarge, color = liquid.textPrimary)
+                    if (tag != null) {
+                        val late = tag == MonthTag.LATE
+                        Text(
+                            tag.text,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (late) liquid.accentPending else liquid.textPrimary,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (late) liquid.accentPendingContainer else liquid.cardSurfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .testTag(if (late) "month_tag_late" else "month_tag_current")
+                        )
+                    }
+                }
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = liquid.textSecondary)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -495,19 +543,28 @@ private fun PersonProfile(
                 Text("Nada lançado para ${p.name}.", style = MaterialTheme.typography.bodyMedium, color = liquid.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
             }
         }
-        months.forEach { (idx, list) ->
+        val now = MonthOrder.current()
+        val arrangedMonths = MonthOrder.arrange(months.entries.toList(), now, { it.key }, { e -> e.value.all { it.isPaid } })
+        fun LazyListScope.profileMonthLines(list: List<Map.Entry<Int, List<InstallmentItem>>>) = list.forEach { (idx, monthItems) ->
             val y = idx / 12
             val m = idx % 12 + 1
+            val pending = Money.toReal(monthItems.filter { !it.isPaid }.sumOf { it.amount })
             item(key = "pm_$idx") {
                 MonthLine(
                     label = "${CurrencyFormatter.getMonthName(m)} $y",
-                    detail = if (list.size == 1) list.first().expenseTitle else "${list.size} itens",
-                    total = Money.toReal(list.sumOf { it.amount }),
-                    pending = Money.toReal(list.filter { !it.isPaid }.sumOf { it.amount }),
+                    detail = if (monthItems.size == 1) monthItems.first().expenseTitle else "${monthItems.size} itens",
+                    total = Money.toReal(monthItems.sumOf { it.amount }),
+                    pending = pending,
                     isPrivacyMode = isPrivacyMode,
+                    tag = monthTag(idx, now, pending),
                     onClick = { onOpenMonth(y, m) }
                 )
             }
+        }
+        profileMonthLines(arrangedMonths.open)
+        if (arrangedMonths.settled.isNotEmpty()) {
+            item(key = "months_past") { PastMonthsHeader() }
+            profileMonthLines(arrangedMonths.settled)
         }
 
         // Extrato: o que a pessoa já pagou, com data (pagamentos do mesmo "Receber" juntos)
@@ -612,11 +669,18 @@ private fun PersonProfile(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        if (open > 0.001) CurrencyFormatter.format(open, isPrivacyMode) else "Quitada",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (open > 0.001) liquid.textPrimary else liquid.accentPaid
-                    )
+                    if (open > 0.001) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(CurrencyFormatter.format(open, isPrivacyMode), style = MaterialTheme.typography.bodyLarge, color = liquid.textPrimary)
+                            Text(
+                                "falta pagar",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = liquid.accentPending
+                            )
+                        }
+                    } else {
+                        Text("Quitada", style = MaterialTheme.typography.bodyLarge, color = liquid.accentPaid)
+                    }
                 }
             }
         }

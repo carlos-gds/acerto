@@ -557,7 +557,8 @@ internal fun PersonCard(
                         Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = if (open) "Fechar compras de ${group.name}" else "Ver compras de ${group.name}", onClick = onClick)
                     } else Modifier
                 )
-                .padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 16.dp)
+                // embaixo sobra espaço para os botões com nome que atravessam a borda não cobrirem a foto
+                .padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 32.dp)
                 .then(if (interactive) Modifier.testTag("person_card_${group.personId}") else Modifier)
         ) {
           Column(
@@ -618,22 +619,22 @@ internal fun PersonCard(
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
-                .padding(start = 16.dp, top = CardHeight - 25.dp)
+                .padding(start = 16.dp, top = CardHeight - 24.dp)
                 .graphicsLayer {
                     alpha = contentAlpha
                     // sem camada fora da tela: a sombra dos botões não vira um quadrado ao esmaecer
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
         ) {
-            EdgeButton(Icons.Default.Add, "Nova compra para ${group.name}", color, onAdd, "card_add_${group.personId}", interactive)
-            if (group.remaining > 0.001) EdgeButton(Icons.Default.Payments, "Receber de ${group.name}", color, onReceive, "card_receive_${group.personId}", interactive)
-            EdgeButton(Icons.Default.Share, "Cobrar ${group.name}", color, onCharge, "card_charge_${group.personId}", interactive)
+            EdgeButton(Icons.Default.Add, "Compra", "Nova compra para ${group.name}", color, onAdd, "card_add_${group.personId}", interactive)
+            if (group.remaining > 0.001) EdgeButton(Icons.Default.Payments, "Receber", "Receber de ${group.name}", color, onReceive, "card_receive_${group.personId}", interactive)
+            EdgeButton(Icons.Default.Share, "Cobrar", "Cobrar ${group.name}", color, onCharge, "card_charge_${group.personId}", interactive)
         }
     }
 }
 
 @Composable
-private fun EdgeButton(icon: ImageVector, label: String, cardColor: Color, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
+private fun EdgeButton(icon: ImageVector, text: String, label: String, cardColor: Color, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.86f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "edge_press")
@@ -643,7 +644,7 @@ private fun EdgeButton(icon: ImageVector, label: String, cardColor: Color, onCli
     val bottom = Color.Black.copy(alpha = 0.34f).compositeOver(cardColor)
     Box(
         Modifier
-            .size(50.dp)
+            .height(48.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black.copy(alpha = 0.55f))
             .clip(CircleShape)
@@ -652,11 +653,11 @@ private fun EdgeButton(icon: ImageVector, label: String, cardColor: Color, onCli
                 drawCircle(
                     Brush.radialGradient(
                         listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
-                        center = Offset(size.width * 0.32f, size.height * 0.26f),
-                        radius = size.width * 0.55f
+                        center = Offset(size.height * 0.5f, size.height * 0.26f),
+                        radius = size.height * 0.9f
                     ),
-                    radius = size.width * 0.55f,
-                    center = Offset(size.width * 0.32f, size.height * 0.26f)
+                    radius = size.height * 0.9f,
+                    center = Offset(size.height * 0.5f, size.height * 0.26f)
                 )
             }
             .border(
@@ -673,7 +674,14 @@ private fun EdgeButton(icon: ImageVector, label: String, cardColor: Color, onCli
                 } else Modifier
             ),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+    ) {
+        // ícone com o nome: o ícone de dinheiro sozinho não diz se é receber ou cobrar
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 16.dp)) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
+        }
+    }
 }
 
 /**
