@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -608,7 +609,10 @@ internal fun PersonCard(
                 Spacer(Modifier.width(6.dp))
                 if (group.person != null) {
                     CompositionLocalProvider(LocalLiquidGlassColors provides com.example.ui.theme.LiquidLightTokens) {
-                        PersonAvatarBadge(name = group.person.name, colorHex = group.person.colorHex, avatar = group.person.avatar, size = 40.dp)
+                        // tamanho fixo: com fonte grande o texto acima aperta a linha e a foto virava oval
+                        Box(Modifier.requiredSize(40.dp)) {
+                            PersonAvatarBadge(name = group.person.name, colorHex = group.person.colorHex, avatar = group.person.avatar, size = 40.dp)
+                        }
                     }
                 }
             }
@@ -676,9 +680,13 @@ private fun EdgeButton(icon: ImageVector, text: String, label: String, cardColor
         contentAlignment = Alignment.Center
     ) {
         // ícone com o nome: o ícone de dinheiro sozinho não diz se é receber ou cobrar
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 16.dp)) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+        // com fonte grande os três nomes não cabem com ícone: fica só o nome
+        val showIcon = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.15f
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = if (showIcon) 12.dp else 16.dp, end = 16.dp)) {
+            if (showIcon) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+            }
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
         }
     }

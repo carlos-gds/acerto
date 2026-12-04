@@ -50,7 +50,15 @@ class MonthListsTest {
         assertEquals(listOf(MonthOrder.index(2026, 10), MonthOrder.index(2026, 9)), r.settled.map { it.idx })
     }
 
-    @Test fun perfil_abreNoAtrasadoEMesAtual() {
+    @Test fun perfil_abreNoAtrasadoEMesAtual() = perfil(1f, "perfil")
+
+    /** Fonte em 130%: o selo cabe ao lado do mês e os valores não cortam. */
+    @Test fun perfil_fonteGrande() = perfil(1.3f, "perfil_fonte_grande")
+
+    /** Tema escuro: selos e "falta pagar" continuam legíveis. */
+    @Test fun perfil_temaEscuro() = perfil(1f, "perfil_escuro", dark = true)
+
+    private fun perfil(fontScale: Float, shot: String, dark: Boolean = false) {
         val now = MonthOrder.current()
         fun ym(offset: Int) = (now + offset).let { it / 12 to it % 12 + 1 }
         val mae = Person(id = 1, name = "Mãe", phone = "", colorHex = "#A78BFA", avatar = "FEMALE")
@@ -64,7 +72,9 @@ class MonthListsTest {
             )
         }
         rule.setContent {
-            QuemMeDeveTheme(darkTheme = false) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale)) {
+            QuemMeDeveTheme(darkTheme = dark) {
                 // 0 = já na aba Pessoas (o padrão 1 deixa as fotos ainda juntas, vindo da Início)
                 androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalTabPosition provides { 0f }) {
                     PeopleScreen(
@@ -72,6 +82,7 @@ class MonthListsTest {
                         onAddPerson = {}, onEditPeople = {}, onReceive = {}, onCharge = {}, onOpenMonth = { _, _, _ -> }
                     )
                 }
+            }
             }
         }
         rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
@@ -84,12 +95,12 @@ class MonthListsTest {
         val late = rule.onNodeWithTag("month_tag_late", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
         val current = rule.onNodeWithTag("month_tag_current", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
         assertTrue("atrasado vem antes do mês atual", late < current)
-        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/perfil_mes_a_mes.png")
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/${shot}_mes_a_mes.png")
 
         rule.onNodeWithTag("person_profile").performScrollToKey("months_past")
         rule.onNodeWithTag("months_past_header").assertIsDisplayed()
         rule.onNodeWithTag("person_profile").performScrollToKey("pp_7")
         rule.onNodeWithText("falta pagar").assertIsDisplayed()
-        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/perfil_compras.png")
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/${shot}_compras.png")
     }
 }

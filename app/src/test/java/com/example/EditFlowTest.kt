@@ -2,6 +2,7 @@ package com.example
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onRoot
@@ -92,7 +93,8 @@ class EditFlowTest {
         rule.onNodeWithTag("edit_split_row_4", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("edit_split_row_${com.example.data.model.MY_PERSON_ID}", useUnmergedTree = true).assertDoesNotExist()
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/edit_conta_sem_voce.png")
-        rule.onNodeWithTag("edit_split_all_months").performClick(); settle()
+        // "Mudar em todos os meses" começa desligado: salva só no mês aberto
+        rule.onNodeWithText("Mudar em todos os meses").assertExists()
         rule.onNodeWithTag("swipe_to_confirm").performTouchInput { swipeRight(durationMillis = 400) }; settle()
         assertEquals("7|Claude|118.4|Pai=59.2,Vó=59.2|false", saved)
     }
@@ -107,6 +109,7 @@ class EditFlowTest {
         rule.onNodeWithTag("edit_split_equal").performClick(); settle()
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/edit_conta_quem.png")
         rule.onNodeWithTag("edit_split_who_next").performClick(); settle()
+        rule.onNodeWithTag("edit_split_all_months").performClick(); settle()
         rule.onNodeWithTag("swipe_to_confirm").performTouchInput { swipeRight(durationMillis = 400) }; settle()
         assertEquals("7|Claude|120.0|Eu=40.0,Pai=40.0,Vó=40.0|true", saved)
     }

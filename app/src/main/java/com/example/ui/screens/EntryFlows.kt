@@ -1029,7 +1029,7 @@ fun EditPurchaseFlow(
                     },
                     onNext = { step = EditStep.DETAILS }
                 )
-                else -> DetailsColumn(heading = if (isGroup) "Editar compra dividida" else "Editar compra", onBack = onClose, backIsClose = true) {
+                else -> DetailsColumn(heading = if (isGroup) "Editar compra dividida" else "Editar compra", onBack = onClose, backIsClose = true, centered = false) {
                     val totalCents = Math.round(total * 100)
                     val ids = groupMembers.map { it.second.id }
                     SummaryCard(
@@ -1135,7 +1135,8 @@ fun EditSplitFlow(
         val all = custom.values
         mutableStateOf(all.isEmpty() || (all.max() - all.min()) <= 1L)
     }
-    var updateAll by rememberSaveable { mutableStateOf(true) }
+    // começa só no mês aberto: mudar todas as faturas é escolha explícita, não acidente
+    var updateAll by rememberSaveable { mutableStateOf(false) }
 
     val total = Calculator.evaluate(expr) ?: 0.0
     val totalCents = Math.round(total * 100)
@@ -1216,7 +1217,7 @@ fun EditSplitFlow(
                     },
                     onNext = { step = EditStep.DETAILS }
                 )
-                else -> DetailsColumn(heading = "Editar conta", onBack = onClose, backIsClose = true) {
+                else -> DetailsColumn(heading = "Editar conta", onBack = onClose, backIsClose = true, centered = false) {
                     SummaryCard(
                         person = null,
                         title = CurrencyFormatter.format(total),
@@ -1558,7 +1559,7 @@ private fun AmountStep(
 
 /** Coluna rolável das etapas de detalhes (sobe junto com o teclado do celular). */
 @Composable
-private fun DetailsColumn(heading: String, onBack: () -> Unit, backIsClose: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun DetailsColumn(heading: String, onBack: () -> Unit, backIsClose: Boolean = false, centered: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
         SheetTopBar(heading = heading, onBack = onBack, backIsClose = backIsClose)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -1569,8 +1570,9 @@ private fun DetailsColumn(heading: String, onBack: () -> Unit, backIsClose: Bool
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = minH)
                     .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-                // no meio da tela (não tudo grudado em cima); sobe com o teclado
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                // no meio da tela (não tudo grudado em cima); sobe com o teclado.
+                // Telas de editar são formulários longos: começam no topo, sem vazio em cima
+                verticalArrangement = Arrangement.spacedBy(16.dp, if (centered) Alignment.CenterVertically else Alignment.Top),
                 content = content
             )
         }

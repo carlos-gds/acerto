@@ -72,6 +72,10 @@ class GuideTest {
         open()
         rule.waitUntil(15_000) { has("home_card_stack") }
         settle()
+        // uma coisa por vez: com o "Vamos começar?" na tela, nenhuma dica aparece por cima dele
+        rule.onNodeWithTag("start_guide").assertExists()
+        assertFalse(has("coach_cards") || has("coach_swipe_paid"))
+        rule.onNodeWithTag("start_guide_close").performClick(); settle()
         rule.onNodeWithTag("coach_cards").assertExists()
         rule.onNodeWithTag("coach_ok").performClick(); settle()
         rule.onNodeWithTag("coach_swipe_paid").assertExists()

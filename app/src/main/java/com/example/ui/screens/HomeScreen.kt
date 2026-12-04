@@ -446,17 +446,18 @@ fun HomeScreen(
     val calm = guideReady && !showAddCardExpenseDialog && !showAddSharedBillDialog && !receiveOpen &&
         itemToEdit == null && itemToDelete == null && !showManagePeopleDialog && !isSearchOpen && !faturaOpen &&
         !pagerState.isScrollInProgress && selectedTab != AppTab.SETTINGS
+    val startGuideVisible = guideReady && !guide.startClosed && !startGuideSteps.allDone
+    // uma coisa por vez: na Início, a dica espera o "Vamos começar?" sair (senão o balão cobre o guia)
     val tipCandidate = if (!calm) null else coachTips.firstOrNull { t ->
         !guide.isSeen(t.id) && t.id in coachPresent && when (t.id) {
             "card_open" -> selectedTab == AppTab.CARD
-            else -> selectedTab == AppTab.HOME && openPersonId == null
+            else -> selectedTab == AppTab.HOME && openPersonId == null && !startGuideVisible
         }
     }
     // Lembrete de backup (só quando o guia de início não está na tela)
     val backupReminder = com.example.ui.components.rememberBackupReminderState()
     val hasData = allExpenses.isNotEmpty()
     LaunchedEffect(hasData) { if (hasData) backupReminder.noteHasData() }
-    val startGuideVisible = guideReady && !guide.startClosed && !startGuideSteps.allDone
     val showBackupReminder = guideReady && !startGuideVisible && backupReminder.shouldRemind(hasData)
     fun launchBackup() {
         val dateStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())

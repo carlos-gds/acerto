@@ -22,7 +22,7 @@ Compras parceladas no seu cartão para outras pessoas, contas divididas e cobran
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![Room](https://img.shields.io/badge/Room-SQLite-3DDC84?style=flat-square&logo=sqlite&logoColor=white)
 ![Min SDK](https://img.shields.io/badge/minSdk-24-24A9EE?style=flat-square&logo=android&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-141%20passando-32FFC6?style=flat-square&logo=junit5&logoColor=16181A)
+![Testes](https://img.shields.io/badge/testes-144%20passando-32FFC6?style=flat-square&logo=junit5&logoColor=16181A)
 ![Offline](https://img.shields.io/badge/dados-100%25%20no%20aparelho-B794F6?style=flat-square)
 
 </div>

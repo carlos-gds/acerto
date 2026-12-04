@@ -99,4 +99,29 @@ class NavLabelsTest {
         settle()
         assertEquals(1, count)
     }
+    /** Fonte do sistema em 130%: nomes da barra e botões dos cartões não podem cortar. */
+    @Test fun fonteGrande_barraECartoes() {
+        val people = listOf(Person(id = 1, name = "Mãe", phone = "", colorHex = "#A78BFA", avatar = "FEMALE"))
+        val purchase = CardPurchaseProgress(
+            expense = Expense(id = 1, title = "Geladeira", totalAmount = 120000, type = ExpenseType.CARD_PURCHASE, totalInstallments = 12, startYear = 2026, startMonth = 11, personId = 1),
+            personName = "Mãe", personColor = "", paidInstallmentsCount = 1, totalInstallmentsCount = 12,
+            remainingInstallmentsCount = 11, installmentAmount = 100.0, remainingAmount = 1100.0, progress = 1f / 12
+        )
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.3f)) {
+                QuemMeDeveTheme(darkTheme = true) {
+                    Box(Modifier.fillMaxSize()) {
+                        CardStackScreen(
+                            purchases = listOf(purchase), totalCount = 1, isPrivacyMode = false, searchBar = {}, onAddPurchase = {}, onDelete = {},
+                            people = people, monthDue = mapOf(1L to 100.0), monthName = "dezembro"
+                        )
+                        LiquidBottomBar(selectedTab = AppTab.CARD, onTabSelected = {}, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+                    }
+                }
+            }
+        }
+        settle()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/fonte_grande.png")
+    }
 }
