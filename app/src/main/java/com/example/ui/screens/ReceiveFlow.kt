@@ -94,6 +94,8 @@ import com.example.ui.components.glass.rememberReducedMotion
 import com.example.ui.components.glass.shakeOnChange
 import com.example.ui.components.noirHeaderBackground
 import com.example.ui.theme.AcertoPalette
+import com.example.ui.theme.LocalLiquidGlassColors
+import com.example.ui.theme.SheetInk
 import com.example.util.Calculator
 import com.example.util.CurrencyFormatter
 import kotlinx.coroutines.delay
@@ -147,6 +149,8 @@ fun ReceiveFlow(
         label = "receive_back"
     )
 
+    // tema do app (claro ou escuro) para a folha de baixo; a grade de cima é sempre escura
+    val sheetTokens = LocalLiquidGlassColors.current
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("receive_flow")) {
         Box(
             Modifier
@@ -164,7 +168,7 @@ fun ReceiveFlow(
                 PickPerson(
                     targets = targets,
                     isPrivacyMode = isPrivacyMode,
-                    monthName = monthName,
+                    sheetTokens = sheetTokens,
                     onPick = { personId = it; step = ReceiveStep.AMOUNT },
                     onClose = onClose
                 )
@@ -213,7 +217,7 @@ fun ReceiveFlow(
 private fun PickPerson(
     targets: List<ReceiveTarget>,
     isPrivacyMode: Boolean,
-    monthName: String,
+    sheetTokens: com.example.ui.theme.LiquidGlassColors,
     onPick: (Long) -> Unit,
     onClose: () -> Unit
 ) {
@@ -267,29 +271,26 @@ private fun PickPerson(
                 ) {
                     PersonAvatarBadge(name = t.name, colorHex = t.colorHex, avatar = t.avatar, size = 72.dp)
                     Spacer(Modifier.height(8.dp))
+                    // só o nome: o valor fica na lista de baixo, para não mostrar dois números
+                    // sem rótulo para a mesma pessoa
                     Text(t.name, style = MaterialTheme.typography.bodyLarge, color = AcertoPalette.TextOnHeader, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        CurrencyFormatter.format(if (t.monthPending > 0.001) t.monthPending else t.totalPending, isPrivacyMode),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AcertoPalette.TextOnHeaderMuted,
-                        maxLines = 1
-                    )
                 }
             }
         }
-        // Folha branca: total em aberto de cada um (como a lista da referência)
+        // Folha de baixo (branca no claro, grafite no escuro): total em aberto de cada um
+        androidx.compose.runtime.CompositionLocalProvider(LocalLiquidGlassColors provides sheetTokens) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                .background(Color.White)
+                .background(SheetInk.surface)
                 .padding(top = 18.dp)
         ) {
             Text(
                 "Em aberto no total",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFF16181A),
+                color = SheetInk.ink,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
             )
             owing.sortedByDescending { it.totalPending }.forEach { t ->
@@ -300,14 +301,13 @@ private fun PickPerson(
                         .clickable(role = Role.Button, onClickLabel = "Receber de ${t.name}") { onPick(t.personId) }
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        com.example.ui.theme.LocalLiquidGlassColors provides com.example.ui.theme.LiquidLightTokens
-                    ) { PersonAvatarBadge(name = t.name, colorHex = t.colorHex, avatar = t.avatar, size = 40.dp) }
+                    PersonAvatarBadge(name = t.name, colorHex = t.colorHex, avatar = t.avatar, size = 40.dp)
                     Spacer(Modifier.width(12.dp))
-                    Text(t.name, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF16181A), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(CurrencyFormatter.format(t.totalPending, isPrivacyMode), style = MaterialTheme.typography.bodyLarge, color = Color(0xFF63666B))
+                    Text(t.name, style = MaterialTheme.typography.bodyLarge, color = SheetInk.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(CurrencyFormatter.format(t.totalPending, isPrivacyMode), style = MaterialTheme.typography.bodyLarge, color = SheetInk.inkMuted)
                 }
             }
+        }
         }
     }
 }
@@ -331,7 +331,7 @@ private fun AmountSheet(
     val value = Calculator.evaluate(expr)
     val tooMuch = value != null && value > target.totalPending + 0.004
     val valid = value != null && value > 0.0 && !tooMuch
-    val amountColor by animateColorAsState(if (confirmed) Color(0xFF16A34A) else Color(0xFF16181A), tween(AcertoMotion.FAST), label = "amount_color")
+    val amountColor by animateColorAsState(if (confirmed) SheetInk.confirm else SheetInk.ink, tween(AcertoMotion.FAST), label = "amount_color")
 
     Column(
         Modifier
@@ -339,13 +339,13 @@ private fun AmountSheet(
             .statusBarsPadding()
             .padding(top = 10.dp)
             .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-            .background(Color.White)
+            .background(SheetInk.surface)
             .navigationBarsPadding()
             .testTag("receive_amount_sheet")
     ) {
         Box(
             Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).width(36.dp).height(4.dp)
-                .clip(RoundedCornerShape(2.dp)).background(Color(0x22000000))
+                .clip(RoundedCornerShape(2.dp)).background(SheetInk.handle)
         )
         // Receber | Cobrar
         Row(
@@ -359,7 +359,7 @@ private fun AmountSheet(
             "${target.name} · deve ${CurrencyFormatter.format(target.monthPending.takeIf { it > 0.001 } ?: target.totalPending, isPrivacyMode)}" +
                 if (target.monthPending > 0.001) " em $monthName" else " no total",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF63666B),
+            color = SheetInk.inkMuted,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -384,7 +384,7 @@ private fun AmountSheet(
             ExpressionHistory(
                 expr = expr,
                 total = value,
-                color = Color(0xFF63666B),
+                color = SheetInk.inkMuted,
                 modifier = Modifier.padding(top = 4.dp).testTag("receive_result")
             )
             Spacer(Modifier.height(10.dp))
@@ -392,20 +392,23 @@ private fun AmountSheet(
                 Text(
                     "Mais que o total em aberto (${CurrencyFormatter.format(target.totalPending, isPrivacyMode)})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFDC2626)
+                    color = SheetInk.danger
                 )
             } else if (!valid) {
+                // o valor já está na linha de cima ("deve R$ X em mês"); aqui só a ação de preencher
                 val fill = target.monthPending.takeIf { it > 0.001 } ?: target.totalPending
                 Text(
-                    "Em aberto  ${CurrencyFormatter.format(fill, isPrivacyMode)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF63666B),
+                    "Receber tudo",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = SheetInk.ink,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClickLabel = "Usar o valor em aberto") {
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(SheetInk.soft)
+                        .clickable(role = Role.Button, onClickLabel = "Usar o valor em aberto, ${CurrencyFormatter.format(fill, isPrivacyMode)}") {
                             expr = Calculator.fromAmount(fill)
                         }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                         .testTag("receive_fill_pending")
                 )
             }
@@ -453,7 +456,7 @@ internal fun OperatorRow(onOp: (Char) -> Unit, tagPrefix: String = "receive_op_"
                     }
                     .testTag("$tagPrefix$op"),
                 contentAlignment = Alignment.Center
-            ) { Text(op.toString(), fontSize = 28.sp, color = Color(0xFF6E7175)) }
+            ) { Text(op.toString(), fontSize = 28.sp, color = SheetInk.keyIcon) }
         }
     }
 }
@@ -464,7 +467,7 @@ internal fun ModeChip(text: String, selected: Boolean, onClick: () -> Unit, modi
         modifier = modifier
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) Color(0xFFF2F2F3) else Color.Transparent)
+            .background(if (selected) SheetInk.soft else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
@@ -472,7 +475,7 @@ internal fun ModeChip(text: String, selected: Boolean, onClick: () -> Unit, modi
         Text(
             text,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = if (selected) Color(0xFF16181A) else Color(0xFF9A9DA1)
+            color = if (selected) SheetInk.ink else SheetInk.faint
         )
     }
 }
@@ -490,14 +493,14 @@ internal fun ExpressionText(expr: String, color: Color, tag: String = "receive_a
         else -> 54.sp
     }
     val big = MaterialTheme.typography.displaySmall.copy(fontSize = size, lineHeight = size * 1.12f, letterSpacing = (-1.5).sp, fontWeight = FontWeight.Bold)
-    val placeholder = Color(0xFFD0D0D3)
+    val placeholder = SheetInk.placeholder
     val numberColor = if (term.isEmpty) placeholder else color
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.testTag(tag).semantics { contentDescription = "R$ ${Calculator.display(expr)}" }) {
         if (term.op != null) {
             Text(
                 "${term.op} ",
                 style = big.copy(fontSize = size * 0.72f, fontWeight = FontWeight.Medium),
-                color = Color(0xFF9A9DA1),
+                color = SheetInk.faint,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
         }
@@ -588,7 +591,7 @@ internal fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, tagP
         }
     }
 
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFFF7F7F8)).padding(8.dp)) {
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(SheetInk.keypad).padding(8.dp)) {
         // pílula escura que desliza entre as teclas
         Box(
             Modifier
@@ -596,7 +599,7 @@ internal fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, tagP
                 .size(with(density) { keySize.width.toDp() }, with(density) { keySize.height.toDp() })
                 .graphicsLayer { alpha = ha.value }
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF6F7175))
+                .background(SheetInk.keyLit)
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             keys.chunked(3).forEach { row ->
@@ -613,8 +616,8 @@ internal fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, tagP
                             }
                         }
                         val lit = litKey == key
-                        val fg by animateColorAsState(if (lit) Color.White else Color(0xFF3A3D40), tween(if (lit) 60 else 220), label = "key_fg")
-                        val keyBg by animateColorAsState(if (lit) Color.Transparent else Color.White, tween(if (lit) 60 else 220), label = "key_bg")
+                        val fg by animateColorAsState(if (lit) SheetInk.keyLitText else SheetInk.keyText, tween(if (lit) 60 else 220), label = "key_fg")
+                        val keyBg by animateColorAsState(if (lit) Color.Transparent else SheetInk.key, tween(if (lit) 60 else 220), label = "key_bg")
                         Box(
                             Modifier
                                 .weight(1f)
@@ -641,7 +644,7 @@ internal fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, tagP
                             contentAlignment = Alignment.Center
                         ) {
                             if (key == "⌫") {
-                                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, tint = if (lit) Color.White else Color(0xFF6E7175), modifier = Modifier.size(24.dp))
+                                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, tint = if (lit) SheetInk.keyLitText else SheetInk.keyIcon, modifier = Modifier.size(24.dp))
                             } else {
                                 Text(key, fontSize = 26.sp, fontWeight = FontWeight.Medium, color = fg)
                             }
@@ -666,7 +669,8 @@ fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = 
     val x = remember { Animatable(0f) }
     var done by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val ink = Color(0xFF16181A)
+    val ink = SheetInk.ink
+    val onInk = SheetInk.onInk
     // a alça dá um empurrãozinho para a direita de vez em quando, mostrando o gesto
     val nudge = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -720,7 +724,7 @@ fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = 
             Text(
                 if (done) "Pronto" else label,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White.copy(alpha = 1f - progress * 0.7f),
+                color = onInk.copy(alpha = 1f - progress * 0.7f),
                 maxLines = 1,
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -732,7 +736,7 @@ fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = 
                     .offset { IntOffset((x.value + nudge.value * 10f * density.density).roundToInt(), 0) }
                     .size(thumb)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(onInk),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
@@ -758,45 +762,65 @@ internal fun SuccessScreen(amount: Double, name: String, onClose: () -> Unit, su
         delay(if (reduced) 1200L else 1700L)
         onClose()
     }
-    Box(
+    // O visto é a peça: grande, desenhado de ponta a ponta. Embaixo, o valor no
+    // mesmo traço do topo da Início (reais grandes, centavos menores) e quem pagou.
+    val amountText = CurrencyFormatter.format(amount)
+    val reais = amountText.substringBeforeLast(',')
+    val screenDensity = LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(AcertoPalette.Lime)
-            .testTag("receive_success"),
-        contentAlignment = Alignment.Center
+            .testTag("receive_success")
+            .semantics(mergeDescendants = true) { contentDescription = "$amountText. $subtitle" }
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(72.dp)) {
-                val path = Path().apply {
-                    moveTo(size.width * 0.18f, size.height * 0.52f)
-                    lineTo(size.width * 0.42f, size.height * 0.76f)
-                    lineTo(size.width * 0.84f, size.height * 0.26f)
-                }
-                val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
-                val partial = Path()
-                measure.getSegment(0f, measure.length * draw.value, partial, true)
-                drawPath(partial, AcertoPalette.OnLime, style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        // em celular baixo o visto encolhe para não encostar no valor
+        val checkSize = minOf(maxWidth - 56.dp, maxHeight * 0.42f)
+        // valor o maior possível sem quebrar linha: reais (~0,5 em por caractere, com folga) + centavos menores
+        val units = reais.length * 0.52f + 3 * 0.52f * 0.55f + 0.3f
+        // dp → sp pela escala do sistema (o Android aumenta menos as letras grandes)
+        val bigSize = with(screenDensity) { minOf((maxWidth - 56.dp) / units, 68.sp.toDp()).toSp() }
+        Canvas(
+            Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = maxHeight * 0.08f)
+                .size(checkSize)
+        ) {
+            val side = size.minDimension
+            val path = Path().apply {
+                moveTo(side * 0.12f, side * 0.54f)
+                lineTo(side * 0.40f, side * 0.80f)
+                lineTo(side * 0.90f, side * 0.22f)
             }
-            Spacer(Modifier.height(18.dp))
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.graphicsLayer {
+            val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+            val partial = Path()
+            measure.getSegment(0f, measure.length * draw.value, partial, true)
+            drawPath(partial, AcertoPalette.OnLime, style = Stroke(width = side * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp, vertical = 40.dp)
+                .graphicsLayer {
                     alpha = textIn.value
                     translationY = (1f - textIn.value) * 16f * density
                 }
-            ) {
-                Text(
-                    CurrencyFormatter.format(amount),
-                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, fontWeight = FontWeight.Bold),
-                    color = AcertoPalette.OnLime
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = AcertoPalette.OnLime.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+        ) {
+            com.example.ui.components.SplitMoney(
+                text = amountText,
+                big = MaterialTheme.typography.displayLarge.copy(fontSize = bigSize, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp),
+                color = AcertoPalette.OnLime,
+                centsColor = AcertoPalette.OnLime.copy(alpha = 0.62f)
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                color = AcertoPalette.OnLime.copy(alpha = 0.82f),
+                maxLines = 2,
+                modifier = Modifier.padding(top = 2.dp)
+            )
         }
     }
 }

@@ -24,8 +24,8 @@ android {
     applicationId = "com.aistudio.dividicard.xfkql"
     minSdk = 24
     targetSdk = 36
-    versionCode = 25
-    versionName = "1.18"
+    versionCode = 26
+    versionName = "1.19"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

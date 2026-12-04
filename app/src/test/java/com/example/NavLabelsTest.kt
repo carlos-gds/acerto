@@ -99,6 +99,29 @@ class NavLabelsTest {
         settle()
         assertEquals(1, count)
     }
+    /** Tela de sucesso: visto grande, valor e quem pagou cabem, inclusive com fonte em 130%. */
+    @Test fun sucesso_valorEQuemPagou() = sucesso(1f, "sucesso")
+    @Test fun sucesso_fonteGrande() = sucesso(1.3f, "sucesso_fonte_grande")
+
+    /** Celular baixo (360×640): o visto encolhe e não encosta no valor. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", sdk = [36])
+    @Test fun sucesso_celularBaixo() = sucesso(1.3f, "sucesso_celular_baixo")
+
+    private fun sucesso(scale: Float, shot: String) {
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, scale)) {
+                QuemMeDeveTheme(darkTheme = false) {
+                    com.example.ui.screens.SuccessScreen(amount = 12345.67, name = "Maria Eduarda", onClose = {})
+                }
+            }
+        }
+        // espera o visto e o texto terminarem de entrar (a tela fecha sozinha só pelo onClose)
+        rule.mainClock.advanceTimeBy(1600); rule.waitForIdle()
+        rule.onNodeWithTag("receive_success").assertIsDisplayed()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/$shot.png")
+    }
+
     /** Fonte do sistema em 130%: nomes da barra e botões dos cartões não podem cortar. */
     @Test fun fonteGrande_barraECartoes() {
         val people = listOf(Person(id = 1, name = "Mãe", phone = "", colorHex = "#A78BFA", avatar = "FEMALE"))

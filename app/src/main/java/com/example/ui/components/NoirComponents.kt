@@ -221,7 +221,7 @@ fun SheetTop(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0x22000000))
+                    .background(if (com.example.ui.theme.LocalLiquidGlassColors.current.isDark) Color(0x40FFFFFF) else Color(0x22000000))
             )
             content()
         }

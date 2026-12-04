@@ -193,7 +193,6 @@ internal fun HomeOverview(
     val forecast = remember(allInstallments, selectedYear, selectedMonth) {
         com.example.util.Forecast.nextMonths(allInstallments, selectedYear, selectedMonth, 6)
     }
-    var moreMenu by remember { mutableStateOf(false) }
 
     // Cabeçalho escuro: ícones claros na barra de status
     com.example.ui.components.StatusBarIcons(lightIcons = true)
@@ -228,13 +227,7 @@ internal fun HomeOverview(
                     ) {
                         com.example.ui.components.ProfileAvatar(size = 48.dp, onClick = onOpenProfile)
                         Spacer(Modifier.weight(1f))
-                        NoirRoundButton(
-                            icon = if (isSearchOpen) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = if (isSearchOpen) "Fechar pesquisa" else "Pesquisar",
-                            onClick = onSearchClick,
-                            modifier = Modifier.testTag("home_search_button")
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        // a busca fica só na folha "Quem te deve", onde a barra de pesquisa abre
                         NoirRoundButton(
                             icon = if (isPrivacyMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                             contentDescription = if (isPrivacyMode) "Mostrar valores" else "Ocultar valores",
@@ -293,11 +286,12 @@ internal fun HomeOverview(
                         )
                     }
 
-                    // Pílulas de ação
-                    Row(
+                    // Pílulas de ação (com fonte grande, "Dividir" desce para a linha de baixo)
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 20.dp, top = 14.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 14.dp)
                     ) {
                         NoirPill(
                             text = "Receber",
@@ -313,29 +307,24 @@ internal fun HomeOverview(
                             icon = Icons.Default.Add,
                             modifier = Modifier.testTag("home_new_purchase_button")
                         )
-                        Box {
-                            NoirRoundButton(
-                                icon = Icons.Default.MoreHoriz,
-                                contentDescription = "Mais ações",
-                                onClick = { moreMenu = true },
-                                modifier = Modifier.testTag("home_more_button")
-                            )
-                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Dividir conta") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.CallSplit, contentDescription = null) },
-                                    onClick = { moreMenu = false; onAddSharedBill() },
-                                    modifier = Modifier.testTag("home_split_button")
-                                )
-                            }
-                        }
+                        // antes ficava num menu "…" com só esta opção
+                        NoirPill(
+                            text = "Dividir",
+                            onClick = onAddSharedBill,
+                            light = false,
+                            // sem ícone para caber na mesma linha que Receber e Compra
+                            modifier = Modifier
+                                .semantics { contentDescription = "Dividir conta" }
+                                .testTag("home_split_button")
+                        )
                     }
 
                     // Bloco "Recebido" com quem deve
                     androidx.compose.runtime.CompositionLocalProvider(
                         com.example.ui.theme.LocalLiquidGlassColors provides com.example.ui.theme.LiquidDarkTokens
                     ) { NoirHeaderTile(
-                        label = "Recebido de ${peopleLabel(totals.people)}",
+                        // antes "Recebido de 4 pessoas" mesmo quando só 1 tinha pago
+                        label = paidLabel(totals.paidPeople, totals.people),
                         value = "${CurrencyFormatter.format(totals.total - totals.pending, isPrivacyMode)} de ${CurrencyFormatter.format(totals.total, isPrivacyMode)}",
                         people = groups.map { Triple(it.personName, it.colorHex, it.avatar) },
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp).testTag("monthly_summary_card")
@@ -351,15 +340,19 @@ internal fun HomeOverview(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)
                 ) {
-                    SheetIconButton(Icons.Default.FilterList, "Filtrar", onSearchClick)
+                    // o "filtro" daqui só abria a mesma busca; ficou uma lupa só, à direita
                     Text(
                         "Quem te deve",
                         style = MaterialTheme.typography.titleMedium,
                         color = liquid.textPrimary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).padding(start = 4.dp)
                     )
-                    SheetIconButton(Icons.Default.Search, "Pesquisar", onSearchClick)
+                    SheetIconButton(
+                        if (isSearchOpen) Icons.Default.Close else Icons.Default.Search,
+                        if (isSearchOpen) "Fechar pesquisa" else "Pesquisar",
+                        onSearchClick,
+                        Modifier.testTag("home_search_button")
+                    )
                 }
                 if (isSearchOpen) searchBar()
             }
@@ -501,11 +494,11 @@ private fun NoirChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 
 /** Botão redondo cinza da folha branca (filtro, busca). */
 @Composable
-private fun SheetIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun SheetIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val liquid = LocalLiquidGlassColors.current
     Box(
-        modifier = Modifier
-            .size(44.dp)
+        modifier = modifier
+            .size(48.dp)
             .clip(CircleShape)
             .background(liquid.cardSurface)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
@@ -901,6 +894,14 @@ private fun RecurringPill(recurring: com.example.util.Forecast.Recurring, isPriv
 }
 
 private fun peopleLabel(n: Int) = if (n == 1) "1 pessoa" else "$n pessoas"
+
+/** Rótulo do bloco "Recebido": quantas pessoas já pagaram tudo do mês. */
+internal fun paidLabel(paid: Int, people: Int) = when {
+    people <= 1 -> "Recebido"
+    paid >= people -> "Recebido · todos pagaram"
+    paid == 1 -> "Recebido · 1 de $people pagou"
+    else -> "Recebido · $paid de $people pagaram"
+}
 
 @Composable
 private fun ProgressBar(fraction: Float, reduced: Boolean) {

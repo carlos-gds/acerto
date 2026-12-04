@@ -208,7 +208,9 @@ val LiquidDarkTokens = LiquidGlassColors(
     background = AcertoPalette.Header,
     backgroundGradient = solid(AcertoPalette.Header),
     headerSurface = NightSurface,
-    cardSurface = NightSurface,
+    // cartões e botões ficam um tom acima da folha escura (sheetSurface = NightSurface);
+    // a variante fica no mesmo tom: um acima disso o texto secundário cai abaixo de 4,5:1
+    cardSurface = NightFill,
     cardSurfaceVariant = NightFill,
     cardBorder = Color(0x1AFFFFFF),
     cardBorderSubtle = Color(0x12FFFFFF),

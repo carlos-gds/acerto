@@ -98,6 +98,7 @@ fun QuemMeDeveTheme(
 
     CompositionLocalProvider(
         LocalLiquidGlassColors provides liquidTokens,
+        LocalAppDarkTheme provides darkTheme,
         LocalLiquidSpacing provides LiquidSpacing(),
         LocalLiquidRadii provides LiquidRadii(),
         LocalLiquidElevation provides LiquidElevation(),

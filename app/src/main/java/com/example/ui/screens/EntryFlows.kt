@@ -69,6 +69,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -116,7 +117,8 @@ import com.example.ui.components.noirHeaderBackground
 import com.example.ui.components.glass.shakeOnChange
 import com.example.ui.theme.AcertoPalette
 import com.example.ui.theme.LiquidDarkTokens
-import com.example.ui.theme.LiquidLightTokens
+import com.example.ui.theme.SheetInk
+import com.example.ui.theme.appLiquidTokens
 import com.example.ui.theme.LocalLiquidGlassColors
 import com.example.util.Calculator
 import com.example.util.CurrencyFormatter
@@ -132,10 +134,10 @@ import kotlin.math.abs
  * desliza para o lado (para a frente ou para trás).
  */
 
-private val Ink = Color(0xFF16181A)
-private val InkMuted = Color(0xFF63666B)
-private val Soft = Color(0xFFF2F2F3)
-private val Line = Color(0xFFE4E4E7)
+private val Ink: Color @Composable @ReadOnlyComposable get() = SheetInk.ink
+private val InkMuted: Color @Composable @ReadOnlyComposable get() = SheetInk.inkMuted
+private val Soft: Color @Composable @ReadOnlyComposable get() = SheetInk.soft
+private val Line: Color @Composable @ReadOnlyComposable get() = SheetInk.line
 
 /* =========================== Nova compra =========================== */
 
@@ -221,7 +223,7 @@ fun NewPurchaseFlow(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                                .background(Color.White)
+                                .background(SheetInk.surface)
                                 .navigationBarsPadding()
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
@@ -340,7 +342,7 @@ private fun InstallmentPicker(total: Double, selected: Int, onSelect: (Int) -> U
             items((1..24).toList(), key = { it }) { n ->
                 val on = n == selected
                 val bg by androidx.compose.animation.animateColorAsState(if (on) Ink else Soft, tween(AcertoMotion.QUICK), label = "inst_bg")
-                val fg by androidx.compose.animation.animateColorAsState(if (on) Color.White else Ink, tween(AcertoMotion.QUICK), label = "inst_fg")
+                val fg by androidx.compose.animation.animateColorAsState(if (on) SheetInk.onInk else Ink, tween(AcertoMotion.QUICK), label = "inst_fg")
                 Box(
                     Modifier
                         .heightIn(min = 40.dp)
@@ -411,7 +413,7 @@ private fun PurchaseDetails(
                 Checkbox(
                     checked = markPast,
                     onCheckedChange = onMarkPast,
-                    colors = CheckboxDefaults.colors(checkedColor = Ink, checkmarkColor = Color.White, uncheckedColor = InkMuted)
+                    colors = CheckboxDefaults.colors(checkedColor = Ink, checkmarkColor = SheetInk.onInk, uncheckedColor = InkMuted)
                 )
                 Text(
                     "Marcar as parcelas antes de ${CurrencyFormatter.getMonthShortName(currentMonth).lowercase()}/$currentYear como pagas",
@@ -483,7 +485,7 @@ private fun AddSplitRow(onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("purchase_split")
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(SheetInk.surface), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Add, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -563,7 +565,7 @@ private fun SplitSharesBlock(
                     else -> "Passou R$ ${Calculator.formatCents(-diff)} da parcela"
                 },
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (abs(diff) <= 1) Color(0xFF15803D) else Color(0xFFB45309),
+                color = if (abs(diff) <= 1) SheetInk.ok else SheetInk.warn,
                 modifier = Modifier.align(Alignment.End).testTag("purchase_split_diff")
             )
         }
@@ -731,12 +733,12 @@ private fun SplitPanel(
     tagPrefix: String = "split_",
     nextLabel: String = "Continuar"
 ) {
-    CompositionLocalProvider(LocalLiquidGlassColors provides LiquidLightTokens) {
+    CompositionLocalProvider(LocalLiquidGlassColors provides appLiquidTokens()) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                .background(Color.White)
+                .background(SheetInk.surface)
                 .imePadding()
                 .navigationBarsPadding()
                 .heightIn(max = 420.dp)
@@ -792,7 +794,7 @@ private fun SplitPanel(
                         else -> "Passou R$ ${Calculator.formatCents(-diff)} do total"
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (abs(diff) <= 10) Color(0xFF15803D) else Color(0xFFB45309),
+                    color = if (abs(diff) <= 10) SheetInk.ok else SheetInk.warn,
                     modifier = Modifier.align(Alignment.End).testTag("${tagPrefix}diff")
                 )
             }
@@ -850,7 +852,7 @@ private fun SplitDetails(
                 checked = recurring,
                 onCheckedChange = onRecurring,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White, checkedTrackColor = Ink,
+                    checkedThumbColor = SheetInk.onInk, checkedTrackColor = Ink,
                     uncheckedThumbColor = InkMuted, uncheckedTrackColor = Line, uncheckedBorderColor = Line
                 ),
                 modifier = Modifier.testTag("split_recurring")
@@ -889,19 +891,19 @@ fun FaturaAmountSheet(
     BackHandler { onClose() }
     StatusBarIcons(lightIcons = true)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).testTag("fatura_sheet")) {
-        CompositionLocalProvider(LocalLiquidGlassColors provides LiquidLightTokens) {
+        CompositionLocalProvider(LocalLiquidGlassColors provides appLiquidTokens()) {
             Column(
                 Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .padding(top = 10.dp)
                     .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                    .background(Color.White)
+                    .background(SheetInk.surface)
                     .navigationBarsPadding()
             ) {
                 Box(
                     Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).width(36.dp).height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)).background(Color(0x22000000))
+                        .clip(RoundedCornerShape(2.dp)).background(SheetInk.handle)
                 )
                 AmountStep(
                     heading = "Fatura de $monthName",
@@ -921,7 +923,7 @@ fun FaturaAmountSheet(
                                 else -> "Sua parte: R$ ${Calculator.formatCents(cents - othersCents)} · dos outros R$ ${Calculator.formatCents(othersCents)}"
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (cents in 1 until othersCents) Color(0xFFB45309) else InkMuted,
+                            color = if (cents in 1 until othersCents) SheetInk.warn else InkMuted,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 24.dp).testTag("fatura_mine")
                         )
@@ -1283,13 +1285,13 @@ fun EditSplitFlow(
                             }
                         }
                         if (count < 2) {
-                            Text("Escolha pelo menos 2 participantes (você conta).", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                            Text("Escolha pelo menos 2 participantes (você conta).", style = MaterialTheme.typography.bodyMedium, color = SheetInk.warn)
                         } else if (!equal && !sharesOk) {
                             val diff = totalCents - customSum
                             Text(
                                 if (diff > 0) "Faltam R$ ${Calculator.formatCents(diff)} para o total" else "Passou R$ ${Calculator.formatCents(-diff)} do total",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color(0xFFB45309),
+                                color = SheetInk.warn,
                                 modifier = Modifier.align(Alignment.End).testTag("edit_split_diff_summary")
                             )
                         }
@@ -1316,7 +1318,7 @@ fun EditSplitFlow(
                             checked = updateAll,
                             onCheckedChange = { updateAll = it },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White, checkedTrackColor = Ink,
+                                checkedThumbColor = SheetInk.onInk, checkedTrackColor = Ink,
                                 uncheckedThumbColor = InkMuted, uncheckedTrackColor = Line, uncheckedBorderColor = Line
                             ),
                             modifier = Modifier.testTag("edit_split_all_months")
@@ -1360,7 +1362,7 @@ private fun PersonRow(label: String, person: Person?, onClick: () -> Unit) {
             "Trocar",
             style = MaterialTheme.typography.labelLarge,
             color = Ink,
-            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp)
+            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(SheetInk.surface).padding(horizontal = 14.dp, vertical = 6.dp)
         )
     }
 }
@@ -1428,20 +1430,20 @@ private fun <S : Enum<S>> FlowScaffold(
             exit = if (reduced) fadeOut(tween(0)) else slideOutVertically(tween(AcertoMotion.FAST, easing = AcertoMotion.SmoothOut)) { it } + fadeOut(tween(AcertoMotion.FAST))
         ) {
             StatusBarIcons(lightIcons = true)
-            CompositionLocalProvider(LocalLiquidGlassColors provides LiquidLightTokens) {
+            CompositionLocalProvider(LocalLiquidGlassColors provides appLiquidTokens()) {
                 Column(
                     Modifier
                         .fillMaxSize()
                         .statusBarsPadding()
                         .padding(top = 10.dp)
                         .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                        .background(Color.White)
+                        .background(SheetInk.surface)
                         .navigationBarsPadding()
                         .testTag("entry_sheet")
                 ) {
                     Box(
                         Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).width(36.dp).height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)).background(Color(0x22000000))
+                            .clip(RoundedCornerShape(2.dp)).background(SheetInk.handle)
                     )
                     // Etapas da folha: deslizam para o lado, na direção do avanço
                     AnimatedContent(
@@ -1618,7 +1620,7 @@ private fun BigTextField(value: String, onValue: (String) -> Unit, placeholder: 
     val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-        if (value.isEmpty()) Text(placeholder, style = style.copy(color = Color(0xFFB8BABD)), modifier = Modifier.fillMaxWidth())
+        if (value.isEmpty()) Text(placeholder, style = style.copy(color = SheetInk.hint), modifier = Modifier.fillMaxWidth())
         BasicTextField(
             value = value,
             onValueChange = onValue,
@@ -1704,7 +1706,7 @@ private fun SaveSwipe(enabled: Boolean, onSave: () -> Unit) {
 @Composable
 private fun PrimaryPill(text: String, enabled: Boolean, onClick: () -> Unit, tag: String, modifier: Modifier = Modifier) {
     val bg by androidx.compose.animation.animateColorAsState(if (enabled) Ink else Line, tween(AcertoMotion.FAST), label = "pill_bg")
-    val fg by androidx.compose.animation.animateColorAsState(if (enabled) Color.White else Color(0xFF9A9DA1), tween(AcertoMotion.FAST), label = "pill_fg")
+    val fg by androidx.compose.animation.animateColorAsState(if (enabled) SheetInk.onInk else SheetInk.faint, tween(AcertoMotion.FAST), label = "pill_fg")
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
@@ -1730,7 +1732,7 @@ private fun CentsField(cents: Long, onCents: (Long) -> Unit, modifier: Modifier 
             onCents(digits.toLongOrNull() ?: 0L)
         },
         prefix = { Text("R$ ", color = InkMuted) },
-        placeholder = { Text("0,00", color = Color(0xFFB8BABD)) },
+        placeholder = { Text("0,00", color = SheetInk.hint) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         colors = sheetFieldColors(),
@@ -1796,7 +1798,8 @@ private fun PeopleGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp),
             contentPadding = PaddingValues(top = 24.dp, bottom = if (bottom == null) 40.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            // poucas pessoas: a grade fica embaixo, perto do polegar; com muitas, rola normal
+            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom)
         ) {
             itemsIndexed(tiles, key = { _, t -> when (t) { is Person -> "p${t.id}"; is MeTile -> "me"; else -> "add" } }) { i, t ->
                 // entrada em cascata
