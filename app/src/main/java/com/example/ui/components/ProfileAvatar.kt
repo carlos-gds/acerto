@@ -134,7 +134,7 @@ fun ProfileAvatar(
         Box(
             Modifier
                 .size(size)
-                .pressScale(interaction, pressedScale = 0.92f)
+                .pressScale(interaction, pressedScale = 0.95f)
                 .clip(CircleShape)
                 .background(AcertoPalette.PillDark)
                 .border(1.5.dp, AcertoPalette.TextOnHeader.copy(alpha = 0.18f), CircleShape)

@@ -872,8 +872,8 @@ fun HomeScreen(
         androidx.compose.animation.AnimatedVisibility(
             visible = receiveOpen,
             enter = fadeIn(tween(AcertoMotion.FAST)),
-            exit = fadeOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut)) +
-                androidx.compose.animation.scaleOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
+            exit = fadeOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut)) +
+                androidx.compose.animation.scaleOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
         ) {
             val targets = remember(allPeople, allInstallments, selectedYear, selectedMonth) {
                 allPeople.map { p ->
@@ -907,8 +907,8 @@ fun HomeScreen(
         androidx.compose.animation.AnimatedVisibility(
             visible = showAddCardExpenseDialog,
             enter = fadeIn(tween(AcertoMotion.FAST)),
-            exit = fadeOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut)) +
-                androidx.compose.animation.scaleOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
+            exit = fadeOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut)) +
+                androidx.compose.animation.scaleOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
         ) {
             NewPurchaseFlow(
                 people = allPeople,
@@ -948,8 +948,8 @@ fun HomeScreen(
         androidx.compose.animation.AnimatedVisibility(
             visible = showAddSharedBillDialog,
             enter = fadeIn(tween(AcertoMotion.FAST)),
-            exit = fadeOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut)) +
-                androidx.compose.animation.scaleOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
+            exit = fadeOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut)) +
+                androidx.compose.animation.scaleOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
         ) {
             SplitBillFlow(
                 people = allPeople,
@@ -978,8 +978,8 @@ fun HomeScreen(
         androidx.compose.animation.AnimatedVisibility(
             visible = itemToEdit != null,
             enter = fadeIn(tween(AcertoMotion.FAST)),
-            exit = fadeOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut)) +
-                androidx.compose.animation.scaleOut(tween(AcertoMotion.SLOW, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
+            exit = fadeOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut)) +
+                androidx.compose.animation.scaleOut(tween(AcertoMotion.QUICK, easing = AcertoMotion.SmoothOut), targetScale = 1.04f)
         ) {
             val editing = itemToEdit ?: lastEdit.value
             if (editing != null) key(editing.id) {

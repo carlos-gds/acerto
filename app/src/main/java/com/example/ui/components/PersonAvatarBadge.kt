@@ -93,8 +93,8 @@ fun PersonAvatarBadge(
         AnimatedContent(
             targetState = kind,
             transitionSpec = {
-                (scaleIn(spring(dampingRatio = 0.55f, stiffness = 420f), initialScale = 0.4f) + fadeIn(tween(160)))
-                    .togetherWith(scaleOut(tween(140), targetScale = 0.4f) + fadeOut(tween(120)))
+                (scaleIn(spring(dampingRatio = 0.85f, stiffness = 420f), initialScale = 0.9f) + fadeIn(tween(160)))
+                    .togetherWith(scaleOut(tween(140), targetScale = 0.9f) + fadeOut(tween(120)))
             },
             label = "avatar_kind"
         ) { k ->

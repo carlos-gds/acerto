@@ -375,7 +375,7 @@ private fun AmountSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.shakeOnChange(errorTick)) {
                 ExpressionText(expr = expr, color = amountColor)
-                AnimatedVisibility(visible = valid, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut()) {
+                AnimatedVisibility(visible = valid, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut()) {
                     Box(Modifier.padding(start = 10.dp)) {
                         PersonAvatarBadge(name = target.name, colorHex = target.colorHex, avatar = target.avatar, size = 34.dp)
                     }
@@ -507,7 +507,8 @@ internal fun ExpressionText(expr: String, color: Color, tag: String = "receive_a
         if (!term.isFactor) {
             Text("R$ ", style = big.copy(fontSize = size * 0.6f), color = numberColor, modifier = Modifier.padding(bottom = 6.dp))
         }
-        com.example.ui.components.glass.NumberPopIn(text = term.text, style = big, color = numberColor)
+        // valor digitado troca na hora: animar a cada tecla atrasa quem digita rápido
+        Text(text = term.text, style = big, color = numberColor)
     }
 }
 
@@ -671,14 +672,17 @@ fun SwipeToConfirm(label: String, onConfirmed: () -> Unit, modifier: Modifier = 
     val density = LocalDensity.current
     val ink = SheetInk.ink
     val onInk = SheetInk.onInk
-    // a alça dá um empurrãozinho para a direita de vez em quando, mostrando o gesto
+    // a alça dá um empurrãozinho para a direita, mostrando o gesto. Só 2 vezes:
+    // repetir para sempre vira distração em quem já entendeu e só está conferindo o valor.
     val nudge = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) while (true) {
+        var shown = 0
+        if (!reduced) while (shown < 2) {
             delay(1400)
             if (x.value > 0f || done) continue
             nudge.animateTo(1f, tween(360, easing = AcertoMotion.SmoothOut))
             nudge.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 380f))
+            shown++
         }
     }
     BoxWithConstraints(

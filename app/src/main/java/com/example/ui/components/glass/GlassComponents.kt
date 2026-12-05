@@ -255,7 +255,7 @@ fun GlassIconButton(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(size)
-            .pressScale(interaction, pressedScale = 0.9f)
+            .pressScale(interaction, pressedScale = 0.95f)
             .glow(LiquidAccent, radius = size * 0.85f) { accentProgress.value }
             .liquidGlass(
                 shape = LiquidShapes.pill,

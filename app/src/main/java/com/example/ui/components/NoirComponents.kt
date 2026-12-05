@@ -158,7 +158,7 @@ fun NoirRoundButton(
     Box(
         modifier = modifier
             .size(size)
-            .pressScale(interaction, pressedScale = 0.92f)
+            .pressScale(interaction, pressedScale = 0.95f)
             .clip(CircleShape)
             .background(AcertoPalette.PillDark)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)

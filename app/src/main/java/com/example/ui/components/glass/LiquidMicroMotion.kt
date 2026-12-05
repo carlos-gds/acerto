@@ -1,10 +1,8 @@
 package com.example.ui.components.glass
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,19 +32,20 @@ import kotlinx.coroutines.launch
  * e respeita a redução de movimento do sistema.
  */
 
-/** easeOutBack (leve overshoot), usado na abertura dos diálogos. */
-private val EaseOutBack = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
-
-/** "Scale Pop": o diálogo nasce em 72% com leve overshoot e opacidade rápida. */
+/**
+ * Abertura dos diálogos: nasce em 95% com opacidade e assenta em 220 ms, sem
+ * passar do tamanho. Antes nascia em 72% com overshoot (420 ms), o que fazia o
+ * diálogo "pular" na cara de quem só queria confirmar algo.
+ */
 fun Modifier.liquidDialogEnter(): Modifier = composed {
     val reduced = rememberReducedMotion()
-    val scale = remember { Animatable(if (reduced) 1f else 0.72f) }
+    val scale = remember { Animatable(if (reduced) 1f else 0.95f) }
     val alpha = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!reduced) {
             kotlinx.coroutines.coroutineScope {
                 launch { alpha.animateTo(1f, tween(160)) }
-                launch { scale.animateTo(1f, tween(420, easing = EaseOutBack)) }
+                launch { scale.animateTo(1f, tween(220, easing = AcertoMotion.SmoothOut)) }
             }
         }
     }
@@ -97,7 +96,8 @@ fun Modifier.liquidFieldMotion(value: Any?): Modifier = composed {
 
 /**
  * "Shake Input": treme quando [key] muda para um valor não nulo
- * (x = 14·sen(2π·9·t)·e^(−6t), ~0,8 s).
+ * (x = 14·sen(2π·9·t)·e^(−12t), 0,4 s). Era 0,8 s: o erro ficava tremendo
+ * enquanto a pessoa já tentava corrigir.
  */
 fun Modifier.shakeOnChange(key: Any?): Modifier = composed {
     val reduced = rememberReducedMotion()
@@ -105,13 +105,13 @@ fun Modifier.shakeOnChange(key: Any?): Modifier = composed {
     LaunchedEffect(key) {
         if (key != null && !reduced) {
             t.snapTo(0f)
-            t.animateTo(1f, tween(800))
+            t.animateTo(1f, tween(400))
         }
     }
     graphicsLayer {
-        val time = t.value * 0.8f
+        val time = t.value * 0.4f
         translationX = if (t.value >= 1f) 0f else
-            (14f * sin(2 * PI * 9 * time) * exp(-6.0 * time)).toFloat() * density / 2.6f
+            (14f * sin(2 * PI * 9 * time) * exp(-12.0 * time)).toFloat() * density / 2.6f
     }
 }
 
@@ -146,15 +146,23 @@ fun animatedMoney(target: Double): Double {
     return if (p >= 1f) to else from + (to - from) * p
 }
 
-/** Pop de entrada com mola (ícones de sucesso, selos). */
+/**
+ * Pop de entrada (ícones de sucesso, selos): nasce em 90% com opacidade e assenta.
+ * Antes nascia do zero com mola quicando; nada no mundo real surge do nada.
+ */
 fun Modifier.popIn(): Modifier = composed {
     val reduced = rememberReducedMotion()
-    val s = remember { Animatable(if (reduced) 1f else 0f) }
+    val s = remember { Animatable(if (reduced) 1f else 0.9f) }
+    val a = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) s.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f))
+        if (!reduced) kotlinx.coroutines.coroutineScope {
+            launch { a.animateTo(1f, tween(AcertoMotion.QUICK)) }
+            launch { s.animateTo(1f, tween(AcertoMotion.FAST, easing = AcertoMotion.SmoothOut)) }
+        }
     }
     graphicsLayer {
         scaleX = s.value
         scaleY = s.value
+        alpha = a.value
     }
 }

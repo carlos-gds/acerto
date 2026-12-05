@@ -229,7 +229,7 @@ fun InstallmentRowItem(
                 val toggleInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .pressScale(toggleInteraction, pressedScale = 0.9f)
+                        .pressScale(toggleInteraction, pressedScale = 0.95f)
                         .glow(statusColor, radius = 30.dp) { 0.35f }
                         .clip(LiquidShapes.pill)
                         .background(statusContainer)

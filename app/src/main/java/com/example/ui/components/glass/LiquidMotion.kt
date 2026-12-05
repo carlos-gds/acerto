@@ -34,8 +34,8 @@ import kotlinx.coroutines.delay
 
 /** Molas padrão do app: rápidas e sem quique exagerado. */
 object LiquidMotion {
-    /** "Press Down": mola subamortecida (ζ = 0,42, ω₀ = 20 rad/s -> rigidez 400), com leve overshoot. */
-    val press = spring<Float>(dampingRatio = 0.42f, stiffness = 400f)
+    /** "Press Down": mola quase sem quique (ζ = 0,8, rigidez 400). Antes ζ = 0,42 fazia o botão quicar ao soltar. */
+    val press = spring<Float>(dampingRatio = 0.8f, stiffness = 400f)
     val selection = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
     val appear = tween<Float>(durationMillis = 320, easing = FastOutSlowInEasing)
 }

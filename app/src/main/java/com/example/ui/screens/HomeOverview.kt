@@ -666,7 +666,7 @@ private fun ArrowButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     Box(
         modifier = modifier
             .size(44.dp)
-            .pressScale(interaction, pressedScale = 0.92f)
+            .pressScale(interaction, pressedScale = 0.95f)
             .clip(CircleShape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center

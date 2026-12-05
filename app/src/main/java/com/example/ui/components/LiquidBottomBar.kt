@@ -158,7 +158,7 @@ private fun RowScope.BottomBarItem(
             .weight(1f)
             .fillMaxHeight()
             .clip(LiquidShapes.pill)
-            .pressScale(interaction, pressedScale = 0.9f)
+            .pressScale(interaction, pressedScale = 0.95f)
             .selectable(
                 selected = selected,
                 interactionSource = interaction,
